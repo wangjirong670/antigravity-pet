@@ -1,0 +1,11 @@
+node_modules/
+dist/
+out/
+release/
+.vite/
+__pycache__/
+*.log
+tools/probe-logs/
+tools/qa/
+.DS_Store
+Thumbs.db

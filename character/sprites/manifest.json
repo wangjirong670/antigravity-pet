@@ -1,0 +1,729 @@
+{
+  "version": 1,
+  "canvas": {
+    "width": 600,
+    "height": 800
+  },
+  "anchor": {
+    "x": 300,
+    "groundY": 766
+  },
+  "poses": {
+    "angry": {
+      "defaultExpr": "angry",
+      "blinkExpr": null,
+      "exprs": [
+        "angry"
+      ]
+    },
+    "celebrate": {
+      "defaultExpr": "closed_smile",
+      "blinkExpr": null,
+      "exprs": [
+        "closed_smile"
+      ]
+    },
+    "coding": {
+      "defaultExpr": "serious",
+      "blinkExpr": "closed",
+      "exprs": [
+        "serious",
+        "closed"
+      ]
+    },
+    "dangle": {
+      "defaultExpr": "surprised",
+      "blinkExpr": null,
+      "exprs": [
+        "surprised"
+      ]
+    },
+    "error": {
+      "defaultExpr": "panic",
+      "blinkExpr": null,
+      "exprs": [
+        "panic"
+      ]
+    },
+    "heart": {
+      "defaultExpr": "shy",
+      "blinkExpr": null,
+      "exprs": [
+        "shy"
+      ]
+    },
+    "idle": {
+      "defaultExpr": "smile",
+      "blinkExpr": "closed",
+      "exprs": [
+        "smile",
+        "calm",
+        "closed",
+        "aggrieved",
+        "shy",
+        "pout",
+        "surprised"
+      ]
+    },
+    "reading": {
+      "defaultExpr": "serious",
+      "blinkExpr": "closed",
+      "exprs": [
+        "serious",
+        "closed"
+      ]
+    },
+    "running": {
+      "defaultExpr": "serious",
+      "blinkExpr": "closed",
+      "exprs": [
+        "serious",
+        "closed"
+      ]
+    },
+    "searching": {
+      "defaultExpr": "serious",
+      "blinkExpr": "closed",
+      "exprs": [
+        "serious",
+        "closed"
+      ]
+    },
+    "sit": {
+      "defaultExpr": "calm",
+      "blinkExpr": "closed",
+      "exprs": [
+        "calm",
+        "closed"
+      ]
+    },
+    "sleep": {
+      "defaultExpr": "closed",
+      "blinkExpr": null,
+      "exprs": [
+        "closed"
+      ]
+    },
+    "smug": {
+      "defaultExpr": "smug",
+      "blinkExpr": null,
+      "exprs": [
+        "smug"
+      ]
+    },
+    "star_toss": {
+      "defaultExpr": "smile",
+      "blinkExpr": null,
+      "exprs": [
+        "smile"
+      ]
+    },
+    "stretch": {
+      "defaultExpr": "closed",
+      "blinkExpr": null,
+      "exprs": [
+        "closed"
+      ]
+    },
+    "tail": {
+      "defaultExpr": "smile",
+      "blinkExpr": null,
+      "exprs": [
+        "smile"
+      ]
+    },
+    "thinking": {
+      "defaultExpr": "serious",
+      "blinkExpr": "closed",
+      "exprs": [
+        "serious",
+        "closed"
+      ]
+    },
+    "waiting_user": {
+      "defaultExpr": "surprised",
+      "blinkExpr": null,
+      "exprs": [
+        "surprised",
+        "aggrieved"
+      ]
+    },
+    "wake": {
+      "defaultExpr": "smile",
+      "blinkExpr": null,
+      "exprs": [
+        "smile"
+      ]
+    },
+    "yawn": {
+      "defaultExpr": "closed",
+      "blinkExpr": null,
+      "exprs": [
+        "closed"
+      ]
+    }
+  },
+  "sprites": {
+    "angry_angry": {
+      "pose": "angry",
+      "expr": "angry",
+      "file": "angry_angry.webp",
+      "bbox": {
+        "x": 86,
+        "y": 7,
+        "width": 437,
+        "height": 759
+      },
+      "headBox": {
+        "x": 159,
+        "y": 7,
+        "width": 291,
+        "height": 273
+      }
+    },
+    "celebrate_closed_smile": {
+      "pose": "celebrate",
+      "expr": "closed_smile",
+      "file": "celebrate_closed_smile.webp",
+      "bbox": {
+        "x": 36,
+        "y": 7,
+        "width": 528,
+        "height": 759
+      },
+      "headBox": {
+        "x": 124,
+        "y": 7,
+        "width": 352,
+        "height": 273
+      }
+    },
+    "coding_closed": {
+      "pose": "coding",
+      "expr": "closed",
+      "file": "coding_closed.webp",
+      "bbox": {
+        "x": 59,
+        "y": 40,
+        "width": 517,
+        "height": 727
+      },
+      "headBox": {
+        "x": 145,
+        "y": 40,
+        "width": 345,
+        "height": 262
+      }
+    },
+    "coding_serious": {
+      "pose": "coding",
+      "expr": "serious",
+      "file": "coding_serious.webp",
+      "bbox": {
+        "x": 59,
+        "y": 40,
+        "width": 517,
+        "height": 726
+      },
+      "headBox": {
+        "x": 145,
+        "y": 40,
+        "width": 345,
+        "height": 261
+      }
+    },
+    "dangle_surprised": {
+      "pose": "dangle",
+      "expr": "surprised",
+      "file": "dangle_surprised.webp",
+      "bbox": {
+        "x": 84,
+        "y": 9,
+        "width": 437,
+        "height": 785
+      },
+      "headBox": {
+        "x": 157,
+        "y": 9,
+        "width": 291,
+        "height": 283
+      }
+    },
+    "error_panic": {
+      "pose": "error",
+      "expr": "panic",
+      "file": "error_panic.webp",
+      "bbox": {
+        "x": 86,
+        "y": 7,
+        "width": 437,
+        "height": 759
+      },
+      "headBox": {
+        "x": 159,
+        "y": 7,
+        "width": 291,
+        "height": 273
+      }
+    },
+    "heart_shy": {
+      "pose": "heart",
+      "expr": "shy",
+      "file": "heart_shy.webp",
+      "bbox": {
+        "x": 80,
+        "y": 7,
+        "width": 437,
+        "height": 759
+      },
+      "headBox": {
+        "x": 153,
+        "y": 7,
+        "width": 291,
+        "height": 273
+      }
+    },
+    "idle_aggrieved": {
+      "pose": "idle",
+      "expr": "aggrieved",
+      "file": "idle_aggrieved.webp",
+      "bbox": {
+        "x": 84,
+        "y": 7,
+        "width": 437,
+        "height": 759
+      },
+      "headBox": {
+        "x": 157,
+        "y": 7,
+        "width": 291,
+        "height": 273
+      }
+    },
+    "idle_calm": {
+      "pose": "idle",
+      "expr": "calm",
+      "file": "idle_calm.webp",
+      "bbox": {
+        "x": 84,
+        "y": 7,
+        "width": 437,
+        "height": 759
+      },
+      "headBox": {
+        "x": 157,
+        "y": 7,
+        "width": 291,
+        "height": 273
+      }
+    },
+    "idle_closed": {
+      "pose": "idle",
+      "expr": "closed",
+      "file": "idle_closed.webp",
+      "bbox": {
+        "x": 84,
+        "y": 7,
+        "width": 437,
+        "height": 759
+      },
+      "headBox": {
+        "x": 157,
+        "y": 7,
+        "width": 291,
+        "height": 273
+      }
+    },
+    "idle_pout": {
+      "pose": "idle",
+      "expr": "pout",
+      "file": "idle_pout.webp",
+      "bbox": {
+        "x": 84,
+        "y": 7,
+        "width": 437,
+        "height": 759
+      },
+      "headBox": {
+        "x": 157,
+        "y": 7,
+        "width": 291,
+        "height": 273
+      }
+    },
+    "idle_shy": {
+      "pose": "idle",
+      "expr": "shy",
+      "file": "idle_shy.webp",
+      "bbox": {
+        "x": 83,
+        "y": 7,
+        "width": 438,
+        "height": 759
+      },
+      "headBox": {
+        "x": 156,
+        "y": 7,
+        "width": 292,
+        "height": 273
+      }
+    },
+    "idle_smile": {
+      "pose": "idle",
+      "expr": "smile",
+      "file": "idle_smile.webp",
+      "bbox": {
+        "x": 83,
+        "y": 7,
+        "width": 439,
+        "height": 759
+      },
+      "headBox": {
+        "x": 156,
+        "y": 7,
+        "width": 293,
+        "height": 273
+      }
+    },
+    "idle_surprised": {
+      "pose": "idle",
+      "expr": "surprised",
+      "file": "idle_surprised.webp",
+      "bbox": {
+        "x": 48,
+        "y": 7,
+        "width": 473,
+        "height": 760
+      },
+      "headBox": {
+        "x": 127,
+        "y": 7,
+        "width": 315,
+        "height": 274
+      }
+    },
+    "reading_closed": {
+      "pose": "reading",
+      "expr": "closed",
+      "file": "reading_closed.webp",
+      "bbox": {
+        "x": 59,
+        "y": 37,
+        "width": 518,
+        "height": 731
+      },
+      "headBox": {
+        "x": 146,
+        "y": 37,
+        "width": 346,
+        "height": 263
+      }
+    },
+    "reading_serious": {
+      "pose": "reading",
+      "expr": "serious",
+      "file": "reading_serious.webp",
+      "bbox": {
+        "x": 59,
+        "y": 37,
+        "width": 517,
+        "height": 729
+      },
+      "headBox": {
+        "x": 145,
+        "y": 37,
+        "width": 345,
+        "height": 262
+      }
+    },
+    "running_closed": {
+      "pose": "running",
+      "expr": "closed",
+      "file": "running_closed.webp",
+      "bbox": {
+        "x": 85,
+        "y": 7,
+        "width": 496,
+        "height": 759
+      },
+      "headBox": {
+        "x": 168,
+        "y": 7,
+        "width": 331,
+        "height": 273
+      }
+    },
+    "running_serious": {
+      "pose": "running",
+      "expr": "serious",
+      "file": "running_serious.webp",
+      "bbox": {
+        "x": 85,
+        "y": 7,
+        "width": 496,
+        "height": 759
+      },
+      "headBox": {
+        "x": 168,
+        "y": 7,
+        "width": 331,
+        "height": 273
+      }
+    },
+    "searching_closed": {
+      "pose": "searching",
+      "expr": "closed",
+      "file": "searching_closed.webp",
+      "bbox": {
+        "x": 85,
+        "y": 7,
+        "width": 456,
+        "height": 761
+      },
+      "headBox": {
+        "x": 161,
+        "y": 7,
+        "width": 304,
+        "height": 274
+      }
+    },
+    "searching_serious": {
+      "pose": "searching",
+      "expr": "serious",
+      "file": "searching_serious.webp",
+      "bbox": {
+        "x": 85,
+        "y": 7,
+        "width": 456,
+        "height": 759
+      },
+      "headBox": {
+        "x": 161,
+        "y": 7,
+        "width": 304,
+        "height": 273
+      }
+    },
+    "sit_calm": {
+      "pose": "sit",
+      "expr": "calm",
+      "file": "sit_calm.webp",
+      "bbox": {
+        "x": 42,
+        "y": 10,
+        "width": 479,
+        "height": 756
+      },
+      "headBox": {
+        "x": 122,
+        "y": 10,
+        "width": 319,
+        "height": 272
+      }
+    },
+    "sit_closed": {
+      "pose": "sit",
+      "expr": "closed",
+      "file": "sit_closed.webp",
+      "bbox": {
+        "x": 42,
+        "y": 10,
+        "width": 479,
+        "height": 757
+      },
+      "headBox": {
+        "x": 122,
+        "y": 10,
+        "width": 319,
+        "height": 273
+      }
+    },
+    "sleep_closed": {
+      "pose": "sleep",
+      "expr": "closed",
+      "file": "sleep_closed.webp",
+      "bbox": {
+        "x": 131,
+        "y": 265,
+        "width": 339,
+        "height": 501
+      },
+      "headBox": {
+        "x": 188,
+        "y": 265,
+        "width": 226,
+        "height": 180
+      }
+    },
+    "smug_smug": {
+      "pose": "smug",
+      "expr": "smug",
+      "file": "smug_smug.webp",
+      "bbox": {
+        "x": 83,
+        "y": 7,
+        "width": 437,
+        "height": 759
+      },
+      "headBox": {
+        "x": 156,
+        "y": 7,
+        "width": 291,
+        "height": 273
+      }
+    },
+    "star_toss_smile": {
+      "pose": "star_toss",
+      "expr": "smile",
+      "file": "star_toss_smile.webp",
+      "bbox": {
+        "x": 81,
+        "y": 7,
+        "width": 437,
+        "height": 759
+      },
+      "headBox": {
+        "x": 154,
+        "y": 7,
+        "width": 291,
+        "height": 273
+      }
+    },
+    "stretch_closed": {
+      "pose": "stretch",
+      "expr": "closed",
+      "file": "stretch_closed.webp",
+      "bbox": {
+        "x": 82,
+        "y": 7,
+        "width": 437,
+        "height": 759
+      },
+      "headBox": {
+        "x": 155,
+        "y": 7,
+        "width": 291,
+        "height": 273
+      }
+    },
+    "tail_smile": {
+      "pose": "tail",
+      "expr": "smile",
+      "file": "tail_smile.webp",
+      "bbox": {
+        "x": 84,
+        "y": 7,
+        "width": 437,
+        "height": 759
+      },
+      "headBox": {
+        "x": 157,
+        "y": 7,
+        "width": 291,
+        "height": 273
+      }
+    },
+    "thinking_closed": {
+      "pose": "thinking",
+      "expr": "closed",
+      "file": "thinking_closed.webp",
+      "bbox": {
+        "x": 80,
+        "y": 7,
+        "width": 437,
+        "height": 760
+      },
+      "headBox": {
+        "x": 153,
+        "y": 7,
+        "width": 291,
+        "height": 274
+      }
+    },
+    "thinking_serious": {
+      "pose": "thinking",
+      "expr": "serious",
+      "file": "thinking_serious.webp",
+      "bbox": {
+        "x": 79,
+        "y": 7,
+        "width": 438,
+        "height": 759
+      },
+      "headBox": {
+        "x": 152,
+        "y": 7,
+        "width": 292,
+        "height": 273
+      }
+    },
+    "waiting_user_aggrieved": {
+      "pose": "waiting_user",
+      "expr": "aggrieved",
+      "file": "waiting_user_aggrieved.webp",
+      "bbox": {
+        "x": 84,
+        "y": 7,
+        "width": 438,
+        "height": 760
+      },
+      "headBox": {
+        "x": 157,
+        "y": 7,
+        "width": 292,
+        "height": 274
+      }
+    },
+    "waiting_user_surprised": {
+      "pose": "waiting_user",
+      "expr": "surprised",
+      "file": "waiting_user_surprised.webp",
+      "bbox": {
+        "x": 84,
+        "y": 7,
+        "width": 437,
+        "height": 759
+      },
+      "headBox": {
+        "x": 157,
+        "y": 7,
+        "width": 291,
+        "height": 273
+      }
+    },
+    "wake_smile": {
+      "pose": "wake",
+      "expr": "smile",
+      "file": "wake_smile.webp",
+      "bbox": {
+        "x": 60,
+        "y": 7,
+        "width": 473,
+        "height": 759
+      },
+      "headBox": {
+        "x": 139,
+        "y": 7,
+        "width": 315,
+        "height": 273
+      }
+    },
+    "yawn_closed": {
+      "pose": "yawn",
+      "expr": "closed",
+      "file": "yawn_closed.webp",
+      "bbox": {
+        "x": 82,
+        "y": 7,
+        "width": 437,
+        "height": 759
+      },
+      "headBox": {
+        "x": 155,
+        "y": 7,
+        "width": 291,
+        "height": 273
+      }
+    }
+  }
+}

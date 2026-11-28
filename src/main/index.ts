@@ -1,0 +1,746 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import {
+  BrowserWindow,
+  Menu,
+  Tray,
+  app,
+  globalShortcut,
+  nativeImage,
+  net,
+  protocol,
+  screen
+} from 'electron';
+import { DEFAULT_TIMINGS, SIZE_PRESETS } from '@shared/constants';
+import {
+  IPC_CHANNELS,
+  type AppConfig,
+  type BubbleMessage,
+  type ExprId,
+  type HookEventPayload,
+  type IdleActionId,
+  type PersonaGroup,
+  type PetInteractionReport,
+  type PetVisualSnapshot,
+  type PoseId
+} from '@shared/types';
+import { LocalLineProvider } from '@providers/local-line-provider';
+import { AssetLoader } from './asset-loader';
+import { BubbleScheduler, type BubbleTrigger } from './bubble-scheduler';
+import { ConfigStore } from './config-store';
+import { EventServer } from './event-server';
+import { getHooksStatus, installHooksPlugin } from './hooks-manager';
+import { registerIpcHandlers } from './ipc-handlers';
+import { ProcessMonitor } from './process-monitor';
+import { SessionAggregator } from './session-aggregator';
+import { PetStateMachine } from './state-machine';
+import { focusAntigravityWindow } from './window-focus';
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'pet-asset',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true
+    }
+  }
+]);
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (petWindow && !petWindow.isDestroyed()) {
+      petWindow.showInactive();
+    }
+  });
+}
+
+interface DemoActionItem {
+  label: string;
+  pose: PoseId;
+  expr: ExprId;
+  bubbleGroup: PersonaGroup;
+  idleAction?: IdleActionId;
+}
+
+const DEMO_ACTION_GROUPS: Array<DemoActionItem | 'separator'> = [
+  { label: '站立微笑', pose: 'idle', expr: 'smile', bubbleGroup: 'greeting' },
+  { label: '鼓腮卖萌', pose: 'idle', expr: 'pout', bubbleGroup: 'poked_many' },
+  { label: '害羞比心', pose: 'heart', expr: 'shy', bubbleGroup: 'petted' },
+  { label: '得意叉腰', pose: 'smug', expr: 'smug', bubbleGroup: 'celebrate_big' },
+  { label: '欢呼庆祝', pose: 'celebrate', expr: 'closed_smile', bubbleGroup: 'celebrate' },
+  { label: '生气跺脚', pose: 'angry', expr: 'angry', bubbleGroup: 'angry' },
+  { label: '慌张报错', pose: 'error', expr: 'panic', bubbleGroup: 'error' },
+  { label: '被拎起', pose: 'dangle', expr: 'surprised', bubbleGroup: 'dragged' },
+  'separator',
+  { label: '伸懒腰', pose: 'stretch', expr: 'closed', bubbleGroup: 'idle_action', idleAction: 'stretch' },
+  { label: '打哈欠', pose: 'yawn', expr: 'closed', bubbleGroup: 'idle_action', idleAction: 'yawn' },
+  { label: '玩尾巴', pose: 'tail', expr: 'smile', bubbleGroup: 'idle_action', idleAction: 'tail' },
+  { label: '抛接四角星', pose: 'star_toss', expr: 'smile', bubbleGroup: 'idle_action', idleAction: 'star_toss' },
+  { label: '坐着晃腿', pose: 'sit', expr: 'calm', bubbleGroup: 'idle_action', idleAction: 'sit' },
+  { label: '蜷缩睡觉', pose: 'sleep', expr: 'closed', bubbleGroup: 'sleep' },
+  { label: '睡醒揉眼', pose: 'wake', expr: 'smile', bubbleGroup: 'wake' },
+  'separator',
+  { label: '认真思考', pose: 'thinking', expr: 'serious', bubbleGroup: 'thinking' },
+  { label: '敲代码', pose: 'coding', expr: 'serious', bubbleGroup: 'coding' },
+  { label: '跑命令', pose: 'running', expr: 'serious', bubbleGroup: 'running' },
+  { label: '翻书读代码', pose: 'reading', expr: 'serious', bubbleGroup: 'reading' },
+  { label: '放大镜搜索', pose: 'searching', expr: 'serious', bubbleGroup: 'searching' },
+  { label: '挥手催你回来', pose: 'waiting_user', expr: 'surprised', bubbleGroup: 'waiting_user' }
+];
+
+function createTrayIcon(colorRgb: [number, number, number]) {
+  const size = 16;
+  const buf = Buffer.alloc(size * size * 4);
+  const [r, g, b] = colorRgb;
+  const cx = 7.5;
+  const cy = 7.5;
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = Math.abs(x - cx);
+      const dy = Math.abs(y - cy);
+      // Four-pointed star silhouette
+      const starScore = Math.pow(dx / 7, 0.65) + Math.pow(dy / 7, 0.65);
+      const idx = (y * size + x) * 4;
+      if (starScore <= 1.0) {
+        buf[idx] = r;
+        buf[idx + 1] = g;
+        buf[idx + 2] = b;
+        buf[idx + 3] = 255;
+      } else {
+        buf[idx + 3] = 0;
+      }
+    }
+  }
+
+  return nativeImage.createFromBuffer(buf, { width: size, height: size });
+}
+
+function getTrayColorForState(state: PetVisualSnapshot['state']): [number, number, number] {
+  if (state === 'waiting_user' || state === 'waiting_user_maybe') return [250, 204, 21];
+  if (state === 'error') return [248, 113, 113];
+  if (state === 'celebrate' || state === 'celebrate_big') return [74, 222, 128];
+  if (state === 'sleep') return [148, 163, 184];
+  return [139, 92, 246];
+}
+
+function computeWindowSize(config: AppConfig): { width: number; height: number } {
+  const petHeight = Math.round(SIZE_PRESETS[config.sizePreset] * config.scale);
+  const petWidth = Math.round(petHeight * 0.75);
+  return {
+    width: Math.max(240, petWidth + 80),
+    height: petHeight + 115
+  };
+}
+
+let petWindow: BrowserWindow | null = null;
+let settingsWindow: BrowserWindow | null = null;
+let tray: Tray | null = null;
+let eventServer: EventServer | null = null;
+let tickTimer: NodeJS.Timeout | null = null;
+let gravityTimer: NodeJS.Timeout | null = null;
+let nextIdleChatterAt = 0;
+let lastTrayColorKey = '';
+let trayBlinkTimer: NodeJS.Timeout | null = null;
+let processMonitor: ProcessMonitor | null = null;
+let removeDisplayListeners: (() => void) | null = null;
+
+const WAITING_TRAY_COLOR: [number, number, number] = [250, 204, 21];
+const DEFAULT_TRAY_COLOR: [number, number, number] = [139, 92, 246];
+
+function setTrayImage(rgb: [number, number, number]): void {
+  if (!tray || tray.isDestroyed()) return;
+  const key = rgb.join(',');
+  if (key === lastTrayColorKey) return;
+  lastTrayColorKey = key;
+  tray.setImage(createTrayIcon(rgb));
+}
+
+function clearTrayBlink(): void {
+  if (trayBlinkTimer) clearInterval(trayBlinkTimer);
+  trayBlinkTimer = null;
+}
+
+function pushVisual(snapshot: PetVisualSnapshot): void {
+  if (petWindow && !petWindow.isDestroyed()) {
+    petWindow.webContents.send(IPC_CHANNELS.PET_VISUAL_UPDATE, snapshot);
+  }
+  if (tray) {
+    if (snapshot.state === 'waiting_user') {
+      if (!trayBlinkTimer) {
+        setTrayImage(WAITING_TRAY_COLOR);
+        let usePurple = false;
+        trayBlinkTimer = setInterval(() => {
+          usePurple = !usePurple;
+          setTrayImage(usePurple ? DEFAULT_TRAY_COLOR : WAITING_TRAY_COLOR);
+        }, 550);
+      }
+    } else {
+      clearTrayBlink();
+      setTrayImage(getTrayColorForState(snapshot.state));
+    }
+    tray.setToolTip(`Gemini娘 · ${snapshot.tooltipText}`);
+  }
+}
+
+function pushBubble(bubble: BubbleMessage | null): void {
+  if (bubble && petWindow && !petWindow.isDestroyed()) {
+    petWindow.webContents.send(IPC_CHANNELS.PET_BUBBLE_SHOW, bubble);
+  }
+}
+
+function snapWindowWithGravity(win: BrowserWindow, configStore: ConfigStore): void {
+  if (gravityTimer) {
+    clearInterval(gravityTimer);
+    gravityTimer = null;
+  }
+
+  const bounds = win.getBounds();
+  const display = screen.getDisplayMatching(bounds);
+  const workArea = display.workArea;
+  const targetX = Math.min(
+    Math.max(workArea.x, bounds.x),
+    workArea.x + workArea.width - bounds.width
+  );
+  const targetY = workArea.y + workArea.height - bounds.height;
+
+  const startY = bounds.y;
+  const deltaY = targetY - startY;
+  if (Math.abs(deltaY) < 4) {
+    win.setPosition(targetX, targetY);
+    configStore.update({
+      displayPositions: { [String(display.id)]: { x: targetX, y: targetY } }
+    });
+    return;
+  }
+
+  const startTime = Date.now();
+  const durationMs = 340;
+
+  gravityTimer = setInterval(() => {
+    if (win.isDestroyed()) {
+      if (gravityTimer) clearInterval(gravityTimer);
+      gravityTimer = null;
+      return;
+    }
+    const elapsed = Date.now() - startTime;
+    const t = Math.min(1, elapsed / durationMs);
+    // Ease out with small bounce
+    const ease =
+      t < 0.75
+        ? (t / 0.75) * (t / 0.75)
+        : 1 - Math.sin(((t - 0.75) / 0.25) * Math.PI) * 0.08 * Math.sign(deltaY);
+    const curY = Math.round(startY + deltaY * Math.min(1, ease));
+    win.setPosition(targetX, curY);
+
+    if (t >= 1) {
+      if (gravityTimer) clearInterval(gravityTimer);
+      gravityTimer = null;
+      win.setPosition(targetX, targetY);
+      configStore.update({
+        displayPositions: { [String(display.id)]: { x: targetX, y: targetY } }
+      });
+    }
+  }, 16);
+}
+
+function resizePetWindow(
+  win: BrowserWindow,
+  width: number,
+  height: number,
+  configStore: ConfigStore,
+  gravityEnabled: boolean
+): void {
+  if (gravityTimer) {
+    clearInterval(gravityTimer);
+    gravityTimer = null;
+  }
+  const prev = win.getBounds();
+  const display = screen.getDisplayMatching(prev);
+  const wa = display.workArea;
+  const nextX = Math.min(
+    Math.max(wa.x, Math.round(prev.x + (prev.width - width) / 2)),
+    wa.x + wa.width - width
+  );
+  const nextY = gravityEnabled
+    ? wa.y + wa.height - height
+    : Math.min(Math.max(wa.y, Math.round(prev.y + prev.height - height)), wa.y + wa.height - height);
+
+  win.setResizable(true);
+  win.setMinimumSize(1, 1);
+  win.setBounds({ x: nextX, y: nextY, width, height }, false);
+  win.setResizable(false);
+
+  configStore.update({
+    displayPositions: { [String(display.id)]: { x: nextX, y: nextY } }
+  });
+}
+
+function createOrFocusSettingsWindow(): void {
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.show();
+    settingsWindow.focus();
+    return;
+  }
+
+  settingsWindow = new BrowserWindow({
+    width: 700,
+    height: 540,
+    minWidth: 620,
+    minHeight: 460,
+    title: 'Gemini娘桌宠 · 设置',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  if (process.env.ELECTRON_RENDERER_URL) {
+    void settingsWindow.loadURL(`${process.env.ELECTRON_RENDERER_URL}/settings/index.html`);
+  } else {
+    void settingsWindow.loadFile(path.join(__dirname, '../renderer/settings/index.html'));
+  }
+
+  settingsWindow.on('closed', () => {
+    settingsWindow = null;
+  });
+}
+
+function getInitialWindowPosition(config: AppConfig, width: number, height: number): { x: number; y: number } {
+  const primary = screen.getPrimaryDisplay();
+  const saved = config.displayPositions[String(primary.id)];
+  if (saved) {
+    const wa = primary.workArea;
+    if (
+      saved.x >= wa.x - 40 &&
+      saved.x <= wa.x + wa.width - 40 &&
+      saved.y >= wa.y - 40 &&
+      saved.y <= wa.y + wa.height - 40
+    ) {
+      return saved;
+    }
+  }
+  const wa = primary.workArea;
+  return {
+    x: wa.x + wa.width - width - 24,
+    y: wa.y + wa.height - height
+  };
+}
+
+app.whenReady().then(async () => {
+  if (!gotSingleInstanceLock) {
+    return;
+  }
+  const userDataDir = app.getPath('userData');
+  const configStore = new ConfigStore(path.join(userDataDir, 'config.json'));
+  const assetLoader = new AssetLoader({ customDir: path.join(userDataDir, 'custom') });
+
+  const manifest = assetLoader.loadManifest();
+  const persona = assetLoader.loadPersona();
+  const initialConfig = configStore.get();
+
+  protocol.handle('pet-asset', (request) => {
+    const reqUrl = new URL(request.url);
+    const fileName = path.basename(reqUrl.pathname);
+    const resolved = assetLoader.resolveSpritePath(fileName);
+    if (!resolved || !fs.existsSync(resolved)) {
+      return new Response('Not Found', { status: 404 });
+    }
+    return net.fetch(pathToFileURL(resolved).toString());
+  });
+
+  const lineProvider = new LocalLineProvider(persona);
+  const aggregator = new SessionAggregator({
+    waitingMaybeTimeoutMs: initialConfig.waitingMaybeTimeoutMs
+  });
+  const bubbleScheduler = new BubbleScheduler(lineProvider, {
+    userRef: initialConfig.userRef,
+    doNotDisturb: initialConfig.doNotDisturb,
+    streamSafeMode: initialConfig.streamSafeMode
+  });
+
+  const emitTrigger = (trigger: BubbleTrigger, now = Date.now()) => {
+    void bubbleScheduler.maybeEmit(trigger, now).then(pushBubble);
+  };
+
+  const stateMachine = new PetStateMachine(Date.now(), {
+    sleepAfterMs: initialConfig.sleepAfterMs,
+    onIdleAction: (action) => {
+      emitTrigger({ group: 'idle_action', action });
+    },
+    onWake: () => {
+      emitTrigger({ group: 'wake' });
+    }
+  });
+
+  const scheduleNextChatter = (now: number) => {
+    const span = DEFAULT_TIMINGS.idleChatterMaxMs - DEFAULT_TIMINGS.idleChatterMinMs;
+    nextIdleChatterAt = now + DEFAULT_TIMINGS.idleChatterMinMs + Math.round(Math.random() * span);
+  };
+  scheduleNextChatter(Date.now());
+
+  let hasReceivedHookEvent = false;
+  let antigravityRunning = false;
+  const withProcessStatus = (snapshot: PetVisualSnapshot): PetVisualSnapshot => {
+    if (hasReceivedHookEvent || (snapshot.state !== 'idle' && snapshot.state !== 'sleep')) return snapshot;
+    return {
+      ...snapshot,
+      tooltipText: `待命中 · ${antigravityRunning ? 'Antigravity 运行中' : '未检测到 Antigravity'}`
+    };
+  };
+
+  const handleHookEvent = (payload: HookEventPayload) => {
+    hasReceivedHookEvent = true;
+    const now = Date.now();
+    const signal = aggregator.handleEvent(payload, now);
+    const justConnected = aggregator.consumeJustConnected();
+    stateMachine.notifyHookActivity(now);
+    const snapshot = stateMachine.setAggregated(aggregator.getAggregated(configStore.get().streamSafeMode), now);
+    pushVisual(snapshot);
+
+    if (justConnected && signal?.type !== 'connected') {
+      emitTrigger({ group: 'connected', force: true }, now);
+    }
+
+    if (!signal) return;
+    if (signal.type === 'connected') {
+      emitTrigger({ group: 'connected' }, now);
+    } else if (signal.type === 'thinking') {
+      emitTrigger({ group: 'thinking' }, now);
+    } else if (signal.type === 'tool_started') {
+      emitTrigger({ group: signal.state as PersonaGroup, toolName: signal.toolName }, now);
+    } else if (signal.type === 'error') {
+      emitTrigger({ group: 'error' }, now);
+    } else if (signal.type === 'turn_done') {
+      emitTrigger({ group: signal.state, durationMs: signal.durationMs }, now);
+    }
+  };
+
+  const startEventServer = async (port: number) => {
+    if (eventServer) {
+      await eventServer.stop();
+    }
+    eventServer = new EventServer({
+      port,
+      onEvent: handleHookEvent,
+      getStateSnapshot: () => stateMachine.getSnapshot()
+    });
+    try {
+      await eventServer.start();
+    } catch (err) {
+      console.error(`[EventServer] Failed to listen on 127.0.0.1:${port}:`, err);
+    }
+  };
+
+  await startEventServer(initialConfig.port);
+
+  const winSize = computeWindowSize(initialConfig);
+  const startPos = getInitialWindowPosition(initialConfig, winSize.width, winSize.height);
+
+  petWindow = new BrowserWindow({
+    width: winSize.width,
+    height: winSize.height,
+    x: startPos.x,
+    y: startPos.y,
+    transparent: true,
+    frame: false,
+    hasShadow: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    focusable: false,
+    resizable: false,
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  if (process.platform === 'darwin') {
+    petWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  }
+  petWindow.setIgnoreMouseEvents(true, { forward: true });
+
+  const calibrateWindowToDisplay = () => {
+    if (!petWindow || petWindow.isDestroyed()) return;
+    const bounds = petWindow.getBounds();
+    const displays = screen.getAllDisplays();
+    const isOnScreen = displays.some(({ workArea }) =>
+      bounds.x >= workArea.x &&
+      bounds.y >= workArea.y &&
+      bounds.x + bounds.width <= workArea.x + workArea.width &&
+      bounds.y + bounds.height <= workArea.y + workArea.height
+    );
+    if (isOnScreen) return;
+
+    if (gravityTimer) {
+      clearInterval(gravityTimer);
+      gravityTimer = null;
+    }
+    const primary = screen.getPrimaryDisplay();
+    const { workArea } = primary;
+    const x = Math.max(workArea.x, workArea.x + workArea.width - bounds.width);
+    const y = workArea.y + workArea.height - bounds.height;
+    petWindow.setPosition(x, y);
+    configStore.update({ displayPositions: { [String(primary.id)]: { x, y } } });
+  };
+
+  screen.on('display-removed', calibrateWindowToDisplay);
+  screen.on('display-metrics-changed', calibrateWindowToDisplay);
+  removeDisplayListeners = () => {
+    screen.removeListener('display-removed', calibrateWindowToDisplay);
+    screen.removeListener('display-metrics-changed', calibrateWindowToDisplay);
+  };
+
+  const buildTrayMenu = () => {
+    const cfg = configStore.get();
+    const isVisible = Boolean(petWindow && !petWindow.isDestroyed() && petWindow.isVisible());
+    const demoSubmenu: Electron.MenuItemConstructorOptions[] = DEMO_ACTION_GROUPS.map((item) => {
+      if (item === 'separator') {
+        return { type: 'separator' };
+      }
+      return {
+        label: item.label,
+        click: () => {
+          const snap = stateMachine.setManualPose(item.pose, item.expr, item.label);
+          pushVisual(snap);
+          emitTrigger({ group: item.bubbleGroup, action: item.idleAction, force: true });
+        }
+      };
+    });
+
+    return Menu.buildFromTemplate([
+      {
+        label: isVisible ? '隐藏 Gemini娘' : '显示 Gemini娘',
+        click: () => {
+          if (!petWindow || petWindow.isDestroyed()) return;
+          if (petWindow.isVisible()) petWindow.hide();
+          else petWindow.showInactive();
+          tray?.setContextMenu(buildTrayMenu());
+        }
+      },
+      {
+        label: '切回 Antigravity',
+        click: () => {
+          void focusAntigravityWindow().then((focused) => {
+            if (!focused) {
+              pushBubble({
+                id: `focus-miss-${Date.now()}`,
+                text: '没找到运行中的 Antigravity 窗口哦',
+                durationMs: 3200,
+                priority: 'high',
+                createdAt: Date.now()
+              });
+            }
+          });
+        }
+      },
+      {
+        label: '展示动作',
+        submenu: demoSubmenu
+      },
+      { type: 'separator' },
+      {
+        label: '免打扰模式',
+        type: 'checkbox',
+        checked: cfg.doNotDisturb,
+        click: (item) => {
+          const updated = configStore.update({ doNotDisturb: item.checked });
+          bubbleScheduler.updateSettings({ doNotDisturb: updated.doNotDisturb });
+        }
+      },
+      {
+        label: '直播安全模式',
+        type: 'checkbox',
+        checked: cfg.streamSafeMode,
+        click: (item) => {
+          const updated = configStore.update({ streamSafeMode: item.checked });
+          bubbleScheduler.updateSettings({ streamSafeMode: updated.streamSafeMode });
+        }
+      },
+      { type: 'separator' },
+      {
+        label: '打开设置',
+        click: () => createOrFocusSettingsWindow()
+      },
+      {
+        label: '退出桌宠',
+        click: () => app.quit()
+      }
+    ]);
+  };
+
+  tray = new Tray(createTrayIcon(getTrayColorForState('idle')));
+  tray.setToolTip('Gemini娘 · 待命中');
+  tray.setContextMenu(buildTrayMenu());
+  tray.on('double-click', () => {
+    if (!petWindow || petWindow.isDestroyed()) return;
+    if (petWindow.isVisible()) petWindow.hide();
+    else petWindow.showInactive();
+  });
+
+  processMonitor = new ProcessMonitor();
+  processMonitor.start((running) => {
+    antigravityRunning = running;
+    if (!hasReceivedHookEvent) pushVisual(withProcessStatus(stateMachine.getSnapshot()));
+  });
+
+  registerIpcHandlers({
+    configStore,
+    getInitialState: () => ({
+      config: configStore.get(),
+      visual: withProcessStatus(stateMachine.getSnapshot()),
+      manifest
+    }),
+    getEventServerStatus: () =>
+      eventServer?.getStatus() ?? {
+        listening: false,
+        port: configStore.get().port,
+        error: '服务尚未初始化',
+        eventCount: 0
+      },
+    setIgnoreMouse: (ignore) => {
+      if (petWindow && !petWindow.isDestroyed()) {
+        petWindow.setIgnoreMouseEvents(ignore, { forward: true });
+      }
+    },
+    moveWindow: (x, y, persist) => {
+      if (!petWindow || petWindow.isDestroyed()) return;
+      const rx = Math.round(x);
+      const ry = Math.round(y);
+      petWindow.setPosition(rx, ry);
+      if (persist) {
+        const display = screen.getDisplayMatching(petWindow.getBounds());
+        configStore.update({
+          displayPositions: { [String(display.id)]: { x: rx, y: ry } }
+        });
+      }
+    },
+    handleInteraction: async (report: PetInteractionReport) => {
+      const now = report.now ?? Date.now();
+      if (report.type === 'double_click') {
+        const focused = await focusAntigravityWindow();
+        if (!focused) createOrFocusSettingsWindow();
+        return;
+      }
+      if (
+        report.type === 'poke' ||
+        report.type === 'pet' ||
+        report.type === 'drag_start' ||
+        report.type === 'drag_end'
+      ) {
+        const res = stateMachine.handleInteraction(report.type, now);
+        pushVisual(res.snapshot);
+        if (res.interaction) {
+          emitTrigger({ group: res.interaction }, now);
+        } else if (report.type === 'drag_end' && configStore.get().gravityEnabled && petWindow && !petWindow.isDestroyed()) {
+          snapWindowWithGravity(petWindow, configStore);
+        }
+      }
+    },
+    onConfigChanged: (next, prev) => {
+      bubbleScheduler.updateSettings({
+        userRef: next.userRef,
+        doNotDisturb: next.doNotDisturb,
+        streamSafeMode: next.streamSafeMode
+      });
+      aggregator.updateTimings({ waitingMaybeTimeoutMs: next.waitingMaybeTimeoutMs });
+      stateMachine.updateConfig({ sleepAfterMs: next.sleepAfterMs });
+
+      if (next.autoLaunch !== prev.autoLaunch) {
+        app.setLoginItemSettings({ openAtLogin: next.autoLaunch });
+      }
+      if (next.port !== prev.port) {
+        void startEventServer(next.port);
+        if (getHooksStatus().installed) {
+          installHooksPlugin(next.port, next.pretoolDecision);
+        }
+      }
+      if ((next.sizePreset !== prev.sizePreset || next.scale !== prev.scale) && petWindow && !petWindow.isDestroyed()) {
+        const nextSize = computeWindowSize(next);
+        resizePetWindow(petWindow, nextSize.width, nextSize.height, configStore, next.gravityEnabled);
+      }
+      tray?.setContextMenu(buildTrayMenu());
+      if (petWindow && !petWindow.isDestroyed()) {
+        petWindow.webContents.send(IPC_CHANNELS.CONFIG_UPDATE, next);
+      }
+    },
+    openSettingsWindow: () => createOrFocusSettingsWindow(),
+    openContextMenu: () => {
+      // Tray host window owns the native popup: global click-outside dismissal
+      // without touching the pet window's focusable/skipTaskbar state.
+      if (tray) {
+        tray.popUpContextMenu(buildTrayMenu());
+      } else if (petWindow && !petWindow.isDestroyed()) {
+        buildTrayMenu().popup({ window: petWindow });
+      }
+    }
+  });
+
+  if (process.env.ELECTRON_RENDERER_URL) {
+    void petWindow.loadURL(`${process.env.ELECTRON_RENDERER_URL}/pet/index.html`);
+  } else {
+    void petWindow.loadFile(path.join(__dirname, '../renderer/pet/index.html'));
+  }
+
+  petWindow.webContents.once('did-finish-load', () => {
+    pushVisual(withProcessStatus(stateMachine.getSnapshot()));
+    emitTrigger({ group: 'greeting', force: true });
+  });
+
+  globalShortcut.register('CommandOrControl+Alt+G', () => {
+    if (!petWindow || petWindow.isDestroyed()) return;
+    if (petWindow.isVisible()) petWindow.hide();
+    else petWindow.showInactive();
+  });
+
+  let lastVisualKey = '';
+  tickTimer = setInterval(() => {
+    const now = Date.now();
+    const signals = aggregator.tick(now);
+    const agg = aggregator.getAggregated(configStore.get().streamSafeMode);
+    stateMachine.setAggregated(agg, now);
+    const snapshot = stateMachine.tick(now);
+
+    for (const sig of signals) {
+      if (sig.type === 'waiting_user_maybe') {
+        emitTrigger({ group: 'waiting_user_maybe', toolName: sig.toolName }, now);
+      }
+    }
+
+    if (snapshot.state === 'idle' && !snapshot.idleAction && !snapshot.interaction && now >= nextIdleChatterAt) {
+      scheduleNextChatter(now);
+      emitTrigger({ group: 'idle' }, now);
+    }
+
+    const key = `${snapshot.state}|${snapshot.pose}|${snapshot.expr}|${snapshot.interaction ?? ''}|${snapshot.idleAction ?? ''}|${snapshot.tooltipText}`;
+    if (key !== lastVisualKey) {
+      lastVisualKey = key;
+      pushVisual(withProcessStatus(snapshot));
+    }
+  }, 1000);
+});
+
+app.on('will-quit', () => {
+  globalShortcut.unregisterAll();
+  processMonitor?.stop();
+  processMonitor = null;
+  removeDisplayListeners?.();
+  removeDisplayListeners = null;
+  clearTrayBlink();
+  if (tickTimer) clearInterval(tickTimer);
+  if (gravityTimer) clearInterval(gravityTimer);
+  if (eventServer) void eventServer.stop();
+});
+
+app.on('window-all-closed', () => {
+  // Keep tray running even when settings window closes
+});

@@ -1,0 +1,26 @@
+appId: dev.antigravity.pet
+productName: Antigravity Pet
+directories:
+  output: release
+files:
+  - out/**/*
+  - package.json
+extraResources:
+  - from: character/sprites
+    to: character/sprites
+  - from: character/persona.json
+    to: character/persona.json
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: zip
+      arch:
+        - x64
+mac:
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
