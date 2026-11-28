@@ -4,6 +4,10 @@ Gemini 娘桌面宠物 + Antigravity 状态指示器。角色停留在桌面角�
 
 > **非官方粉丝二创项目，与 Google / Antigravity 官方无关。** 本项目不隶属于 Google，也未获得其官方背书。
 
+## 下载
+
+最新版见 [GitHub Releases](https://github.com/wangjirong670/antigravity-pet/releases/latest)：Windows x64 提供 NSIS 安装包与 ZIP 便携包；macOS DMG 需在 macOS 环境构建（见「构建与打包」）。
+
 ## 功能
 
 - **状态响应**：通过本地 Hook 事件识别思考、编码、运行命令、等待用户、完成和错误等状态；尚未收到事件时，每 10 秒检测 Antigravity 进程并更新待命提示。

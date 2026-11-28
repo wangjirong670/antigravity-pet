@@ -53,10 +53,10 @@ function buildDemoEvents() {
   const convId = 'demo-conv-0001-antigravity-pet';
   const common = {
     conversationId: convId,
-    workspacePaths: ['c:\\Users\\24402\\Antigravity\\antigravity-pet'],
+    workspacePaths: ['c:\\Users\\example\\projects\\demo-workspace'],
     modelName: 'gemini-4-neon',
     lastUserInput: '请帮我跑一下测试',
-    cwd: 'c:\\Users\\24402\\Antigravity\\antigravity-pet'
+    cwd: 'c:\\Users\\example\\projects\\demo-workspace'
   };
 
   return [
