@@ -63,6 +63,24 @@ npm run pack:dir   # 当前平台的免安装目录，便于检查产物
 
 ## 版权与授权
 
-- **项目源码**：[MIT License](LICENSE)。
-- **角色设定、立绘与精灵素材**：[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)，仅限非商业使用，使用时须署名，并以相同方式共享衍生素材。
-- Antigravity、Gemini 等相关名称和商标归其各自权利人所有；本项目为独立的非官方粉丝二创作品。
+### 源码
+
+[MIT License](LICENSE)。
+
+### 角色来源与署名链
+
+本项目角色「Gemini 娘」为非官方粉丝二次创作，素材来源链如下：
+
+1. **角色原案与原始立绘**：[ZipZipPipe（胖次狐）](https://space.bilibili.com/4168597)，[原帖（Bilibili）](https://www.bilibili.com/opus/1233069202138464289)。角色形象与原始设定的版权归 ZipZipPipe 所有。
+2. **横版设定图补全**：[lmy414/ai-chan-sheets](https://github.com/lmy414/ai-chan-sheets) 第 10 条「Gemini 娘」（三视图 / 表情 / 服装 / 道具拆解，侧背面为推定补全），授权条款见该仓库 [版权与授权](https://github.com/lmy414/ai-chan-sheets/blob/main/版权与授权.md)。
+3. **本项目素材**（`character/` 下的 Q 版立绘、精灵图与 `persona.json` 角色文案）：基于上述设定图以生图模型重绘、抠图对齐后的再演绎，由本项目 contributors 制作。
+
+### 素材许可
+
+- 本项目素材采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)：**仅限非商业使用**，使用时须**保留完整署名链**（ZipZipPipe → lmy414/ai-chan-sheets → 本项目），并以**相同方式共享**衍生素材。
+- 该许可仅覆盖上游仓库与本项目补全 / 重绘的部分，**不代替原始立绘的授权**；原始形象的权利始终归 ZipZipPipe 所有。
+- 上游仓库约定：原作者或原始著作权方若认为内容不妥，提 Issue 后会立即删除。本项目同样承诺：收到权利人异议后立即下架相关素材。
+
+### 商标与非官方声明
+
+Antigravity、Gemini 等相关名称和商标归其各自权利人所有。本项目与 Google / Antigravity 官方、ZipZipPipe 及 lmy414 均无隶属或背书关系，为独立的非官方粉丝二创作品。
