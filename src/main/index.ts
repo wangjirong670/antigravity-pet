@@ -27,6 +27,7 @@ import {
 } from '@shared/types';
 import { LocalLineProvider } from '@providers/local-line-provider';
 import { AssetLoader } from './asset-loader';
+import { syncAutoLaunch } from './auto-launch';
 import { BubbleScheduler, type BubbleTrigger } from './bubble-scheduler';
 import { ConfigStore } from './config-store';
 import { EventServer } from './event-server';
@@ -346,6 +347,7 @@ app.whenReady().then(async () => {
   const manifest = assetLoader.loadManifest();
   const persona = assetLoader.loadPersona();
   const initialConfig = configStore.get();
+  syncAutoLaunch(initialConfig.autoLaunch);
 
   protocol.handle('pet-asset', (request) => {
     const reqUrl = new URL(request.url);
@@ -656,7 +658,7 @@ app.whenReady().then(async () => {
       stateMachine.updateConfig({ sleepAfterMs: next.sleepAfterMs });
 
       if (next.autoLaunch !== prev.autoLaunch) {
-        app.setLoginItemSettings({ openAtLogin: next.autoLaunch });
+        syncAutoLaunch(next.autoLaunch);
       }
       if (next.port !== prev.port) {
         void startEventServer(next.port);
