@@ -26,11 +26,20 @@ import {
   type PoseId
 } from '@shared/types';
 import { LocalLineProvider } from '@providers/local-line-provider';
+import {
+  compositeStatusBadgeBgra,
+  getTrayBadgeColorForState,
+  resolveAppIconPath,
+  resolveIconsDir,
+  resolveTrayIconPath,
+  resolveWindowIconPath
+} from './app-icons';
 import { AssetLoader } from './asset-loader';
 import { syncAutoLaunch } from './auto-launch';
 import { BubbleScheduler, type BubbleTrigger } from './bubble-scheduler';
 import { ConfigStore } from './config-store';
 import { EventServer } from './event-server';
+import { FullscreenMonitor } from './fullscreen-monitor';
 import { getHooksStatus, installHooksPlugin } from './hooks-manager';
 import { registerIpcHandlers } from './ipc-handlers';
 import { ProcessMonitor } from './process-monitor';
@@ -55,8 +64,9 @@ if (!gotSingleInstanceLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (petWindow && !petWindow.isDestroyed()) {
+    if (!fullscreenPaused && !manuallyHidden && petWindow && !petWindow.isDestroyed()) {
       petWindow.showInactive();
+      enforcePetAlwaysOnTop(petWindow);
     }
   });
 }
@@ -95,7 +105,7 @@ const DEMO_ACTION_GROUPS: Array<DemoActionItem | 'separator'> = [
   { label: '挥手催你回来', pose: 'waiting_user', expr: 'surprised', bubbleGroup: 'waiting_user' }
 ];
 
-function createTrayIcon(colorRgb: [number, number, number]) {
+function createFallbackStarIcon(colorRgb: [number, number, number]) {
   const size = 16;
   const buf = Buffer.alloc(size * size * 4);
   const [r, g, b] = colorRgb;
@@ -123,12 +133,78 @@ function createTrayIcon(colorRgb: [number, number, number]) {
   return nativeImage.createFromBuffer(buf, { width: size, height: size });
 }
 
-function getTrayColorForState(state: PetVisualSnapshot['state']): [number, number, number] {
-  if (state === 'waiting_user' || state === 'waiting_user_maybe') return [250, 204, 21];
-  if (state === 'error') return [248, 113, 113];
-  if (state === 'celebrate' || state === 'celebrate_big') return [74, 222, 128];
-  if (state === 'sleep') return [148, 163, 184];
-  return [139, 92, 246];
+interface TrayBaseIcon {
+  image: Electron.NativeImage;
+  bitmap: Buffer;
+  width: number;
+  height: number;
+}
+
+let cachedIconsDir: string | null = null;
+let cachedWindowIconPath: string | null | undefined;
+let cachedTrayBase: TrayBaseIcon | null | undefined;
+const trayIconCache = new Map<string, Electron.NativeImage>();
+
+function getIconsDir(): string {
+  if (!cachedIconsDir) {
+    cachedIconsDir = resolveIconsDir();
+  }
+  return cachedIconsDir;
+}
+
+function getWindowIconPath(): string | undefined {
+  if (cachedWindowIconPath === undefined) {
+    cachedWindowIconPath = resolveWindowIconPath(getIconsDir());
+  }
+  return cachedWindowIconPath ?? undefined;
+}
+
+function getTrayBaseIcon(): TrayBaseIcon | null {
+  if (cachedTrayBase !== undefined) return cachedTrayBase;
+
+  const trayPath = resolveTrayIconPath(getIconsDir());
+  if (!trayPath) {
+    cachedTrayBase = null;
+    return null;
+  }
+
+  const image = nativeImage.createFromPath(trayPath);
+  if (image.isEmpty()) {
+    cachedTrayBase = null;
+    return null;
+  }
+
+  const size = image.getSize();
+  const bitmap = image.toBitmap();
+  if (size.width <= 0 || size.height <= 0 || bitmap.length < size.width * size.height * 4) {
+    cachedTrayBase = null;
+    return null;
+  }
+
+  cachedTrayBase = { image, bitmap, width: size.width, height: size.height };
+  return cachedTrayBase;
+}
+
+function createTrayIcon(badgeRgb: [number, number, number] | null): Electron.NativeImage {
+  const key = badgeRgb ? badgeRgb.join(',') : 'base';
+  const cached = trayIconCache.get(key);
+  if (cached) return cached;
+
+  const base = getTrayBaseIcon();
+  let icon: Electron.NativeImage;
+  if (base) {
+    if (!badgeRgb) {
+      icon = base.image;
+    } else {
+      const badged = compositeStatusBadgeBgra(base.bitmap, base.width, base.height, badgeRgb);
+      icon = nativeImage.createFromBitmap(badged, { width: base.width, height: base.height });
+    }
+  } else {
+    icon = createFallbackStarIcon(badgeRgb ?? DEFAULT_TRAY_COLOR);
+  }
+
+  trayIconCache.set(key, icon);
+  return icon;
 }
 
 function computeWindowSize(config: AppConfig): { width: number; height: number } {
@@ -146,21 +222,36 @@ let tray: Tray | null = null;
 let eventServer: EventServer | null = null;
 let tickTimer: NodeJS.Timeout | null = null;
 let gravityTimer: NodeJS.Timeout | null = null;
+let fullscreenReleaseTimer: NodeJS.Timeout | null = null;
 let nextIdleChatterAt = 0;
 let lastTrayColorKey = '';
 let trayBlinkTimer: NodeJS.Timeout | null = null;
 let processMonitor: ProcessMonitor | null = null;
+let fullscreenMonitor: FullscreenMonitor | null = null;
 let removeDisplayListeners: (() => void) | null = null;
+let fullscreenPaused = false;
+let manuallyHidden = false;
+let lastPetPosition: { x: number; y: number } | null = null;
+
+const FULLSCREEN_RELEASE_DELAY_MS = 1500;
+const FULLSCREEN_TRAY_TOOLTIP = 'Gemini娘 · 全屏应用运行中（已暂停释放内存）';
+
+function enforcePetAlwaysOnTop(win: BrowserWindow | null): void {
+  if (!win || win.isDestroyed() || !win.isVisible()) return;
+  if (fullscreenPaused || manuallyHidden) return;
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.moveTop();
+}
 
 const WAITING_TRAY_COLOR: [number, number, number] = [250, 204, 21];
 const DEFAULT_TRAY_COLOR: [number, number, number] = [139, 92, 246];
 
-function setTrayImage(rgb: [number, number, number]): void {
+function setTrayImage(badgeRgb: [number, number, number] | null): void {
   if (!tray || tray.isDestroyed()) return;
-  const key = rgb.join(',');
+  const key = badgeRgb ? badgeRgb.join(',') : 'base';
   if (key === lastTrayColorKey) return;
   lastTrayColorKey = key;
-  tray.setImage(createTrayIcon(rgb));
+  tray.setImage(createTrayIcon(badgeRgb));
 }
 
 function clearTrayBlink(): void {
@@ -169,28 +260,35 @@ function clearTrayBlink(): void {
 }
 
 function pushVisual(snapshot: PetVisualSnapshot): void {
-  if (petWindow && !petWindow.isDestroyed()) {
+  if (!fullscreenPaused && petWindow && !petWindow.isDestroyed()) {
     petWindow.webContents.send(IPC_CHANNELS.PET_VISUAL_UPDATE, snapshot);
   }
   if (tray) {
+    if (fullscreenPaused) {
+      clearTrayBlink();
+      setTrayImage(null);
+      tray.setToolTip(FULLSCREEN_TRAY_TOOLTIP);
+      return;
+    }
     if (snapshot.state === 'waiting_user') {
       if (!trayBlinkTimer) {
         setTrayImage(WAITING_TRAY_COLOR);
-        let usePurple = false;
+        let showBadge = true;
         trayBlinkTimer = setInterval(() => {
-          usePurple = !usePurple;
-          setTrayImage(usePurple ? DEFAULT_TRAY_COLOR : WAITING_TRAY_COLOR);
+          showBadge = !showBadge;
+          setTrayImage(showBadge ? WAITING_TRAY_COLOR : null);
         }, 550);
       }
     } else {
       clearTrayBlink();
-      setTrayImage(getTrayColorForState(snapshot.state));
+      setTrayImage(getTrayBadgeColorForState(snapshot.state));
     }
     tray.setToolTip(`Gemini娘 · ${snapshot.tooltipText}`);
   }
 }
 
 function pushBubble(bubble: BubbleMessage | null): void {
+  if (fullscreenPaused || manuallyHidden) return;
   if (bubble && petWindow && !petWindow.isDestroyed()) {
     petWindow.webContents.send(IPC_CHANNELS.PET_BUBBLE_SHOW, bubble);
   }
@@ -218,6 +316,7 @@ function snapWindowWithGravity(win: BrowserWindow, configStore: ConfigStore): vo
     configStore.update({
       displayPositions: { [String(display.id)]: { x: targetX, y: targetY } }
     });
+    enforcePetAlwaysOnTop(win);
     return;
   }
 
@@ -247,6 +346,7 @@ function snapWindowWithGravity(win: BrowserWindow, configStore: ConfigStore): vo
       configStore.update({
         displayPositions: { [String(display.id)]: { x: targetX, y: targetY } }
       });
+      enforcePetAlwaysOnTop(win);
     }
   }, 16);
 }
@@ -281,6 +381,7 @@ function resizePetWindow(
   configStore.update({
     displayPositions: { [String(display.id)]: { x: nextX, y: nextY } }
   });
+  enforcePetAlwaysOnTop(win);
 }
 
 function createOrFocusSettingsWindow(): void {
@@ -290,12 +391,14 @@ function createOrFocusSettingsWindow(): void {
     return;
   }
 
+  const windowIcon = getWindowIconPath();
   settingsWindow = new BrowserWindow({
     width: 700,
     height: 540,
     minWidth: 620,
     minHeight: 460,
     title: 'Gemini娘桌宠 · 设置',
+    ...(windowIcon ? { icon: windowIcon } : {}),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
@@ -340,6 +443,12 @@ app.whenReady().then(async () => {
   if (!gotSingleInstanceLock) {
     return;
   }
+  if (process.platform === 'darwin' && app.dock) {
+    const dockIconPath = resolveAppIconPath(getIconsDir());
+    if (dockIconPath) {
+      app.dock.setIcon(dockIconPath);
+    }
+  }
   const userDataDir = app.getPath('userData');
   const configStore = new ConfigStore(path.join(userDataDir, 'config.json'));
   const assetLoader = new AssetLoader({ customDir: path.join(userDataDir, 'custom') });
@@ -370,6 +479,7 @@ app.whenReady().then(async () => {
   });
 
   const emitTrigger = (trigger: BubbleTrigger, now = Date.now()) => {
+    if (fullscreenPaused || manuallyHidden) return;
     void bubbleScheduler.maybeEmit(trigger, now).then(pushBubble);
   };
 
@@ -444,32 +554,107 @@ app.whenReady().then(async () => {
 
   await startEventServer(initialConfig.port);
 
-  const winSize = computeWindowSize(initialConfig);
-  const startPos = getInitialWindowPosition(initialConfig, winSize.width, winSize.height);
+  const petWindowIcon = getWindowIconPath();
+  let hasEmittedGreeting = false;
 
-  petWindow = new BrowserWindow({
-    width: winSize.width,
-    height: winSize.height,
-    x: startPos.x,
-    y: startPos.y,
-    transparent: true,
-    frame: false,
-    hasShadow: false,
-    alwaysOnTop: true,
-    skipTaskbar: true,
-    focusable: false,
-    resizable: false,
-    webPreferences: {
-      preload: path.join(__dirname, '../preload/index.js'),
-      contextIsolation: true,
-      nodeIntegration: false
+  const createPetWindow = (emitGreeting: boolean) => {
+    if (petWindow && !petWindow.isDestroyed()) return;
+    const cfg = configStore.get();
+    const winSize = computeWindowSize(cfg);
+    const startPos = lastPetPosition ?? getInitialWindowPosition(cfg, winSize.width, winSize.height);
+
+    const win = new BrowserWindow({
+      width: winSize.width,
+      height: winSize.height,
+      x: startPos.x,
+      y: startPos.y,
+      show: false,
+      ...(petWindowIcon ? { icon: petWindowIcon } : {}),
+      transparent: true,
+      frame: false,
+      hasShadow: false,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      focusable: false,
+      resizable: false,
+      webPreferences: {
+        preload: path.join(__dirname, '../preload/index.js'),
+        contextIsolation: true,
+        nodeIntegration: false
+      }
+    });
+
+    petWindow = win;
+    if (process.platform === 'darwin') {
+      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
     }
-  });
+    win.setIgnoreMouseEvents(true, { forward: true });
 
-  if (process.platform === 'darwin') {
-    petWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  }
-  petWindow.setIgnoreMouseEvents(true, { forward: true });
+    win.on('show', () => {
+      enforcePetAlwaysOnTop(win);
+    });
+    win.on('blur', () => {
+      enforcePetAlwaysOnTop(win);
+    });
+    win.on('closed', () => {
+      if (petWindow === win) {
+        petWindow = null;
+      }
+    });
+
+    if (process.env.ELECTRON_RENDERER_URL) {
+      void win.loadURL(`${process.env.ELECTRON_RENDERER_URL}/pet/index.html`);
+    } else {
+      void win.loadFile(path.join(__dirname, '../renderer/pet/index.html'));
+    }
+
+    win.once('ready-to-show', () => {
+      if (win.isDestroyed()) return;
+      if (fullscreenPaused || manuallyHidden) {
+        win.webContents.send(IPC_CHANNELS.PET_PAUSED_CHANGE, true);
+        win.hide();
+        return;
+      }
+      win.showInactive();
+      enforcePetAlwaysOnTop(win);
+    });
+
+    win.webContents.once('did-finish-load', () => {
+      if (win.isDestroyed()) return;
+      if (fullscreenPaused || manuallyHidden) {
+        win.webContents.send(IPC_CHANNELS.PET_PAUSED_CHANGE, true);
+        win.hide();
+        return;
+      }
+      enforcePetAlwaysOnTop(win);
+      pushVisual(withProcessStatus(stateMachine.getSnapshot()));
+      if (emitGreeting) {
+        hasEmittedGreeting = true;
+        emitTrigger({ group: 'greeting', force: true });
+      }
+    });
+  };
+
+  const releasePetWindowMemory = () => {
+    if (!petWindow || petWindow.isDestroyed()) {
+      petWindow = null;
+      return;
+    }
+    try {
+      const bounds = petWindow.getBounds();
+      lastPetPosition = { x: bounds.x, y: bounds.y };
+      const display = screen.getDisplayMatching(bounds);
+      configStore.update({
+        displayPositions: { [String(display.id)]: { x: bounds.x, y: bounds.y } }
+      });
+    } catch {
+      // ignore bounds read error
+    }
+    petWindow.destroy();
+    petWindow = null;
+  };
+
+  createPetWindow(true);
 
   const calibrateWindowToDisplay = () => {
     if (!petWindow || petWindow.isDestroyed()) return;
@@ -493,6 +678,7 @@ app.whenReady().then(async () => {
     const y = workArea.y + workArea.height - bounds.height;
     petWindow.setPosition(x, y);
     configStore.update({ displayPositions: { [String(primary.id)]: { x, y } } });
+    enforcePetAlwaysOnTop(petWindow);
   };
 
   screen.on('display-removed', calibrateWindowToDisplay);
@@ -502,9 +688,30 @@ app.whenReady().then(async () => {
     screen.removeListener('display-metrics-changed', calibrateWindowToDisplay);
   };
 
+  const setPetVisibility = (visible: boolean) => {
+    manuallyHidden = !visible;
+    if (visible) {
+      if (fullscreenPaused) {
+        tray?.setContextMenu(buildTrayMenu());
+        return;
+      }
+      if (!petWindow || petWindow.isDestroyed()) {
+        createPetWindow(!hasEmittedGreeting);
+      } else {
+        petWindow.webContents.send(IPC_CHANNELS.PET_PAUSED_CHANGE, false);
+        petWindow.showInactive();
+        enforcePetAlwaysOnTop(petWindow);
+        pushVisual(withProcessStatus(stateMachine.getSnapshot()));
+      }
+    } else if (petWindow && !petWindow.isDestroyed()) {
+      petWindow.webContents.send(IPC_CHANNELS.PET_PAUSED_CHANGE, true);
+      petWindow.hide();
+    }
+    tray?.setContextMenu(buildTrayMenu());
+  };
+
   const buildTrayMenu = () => {
     const cfg = configStore.get();
-    const isVisible = Boolean(petWindow && !petWindow.isDestroyed() && petWindow.isVisible());
     const demoSubmenu: Electron.MenuItemConstructorOptions[] = DEMO_ACTION_GROUPS.map((item) => {
       if (item === 'separator') {
         return { type: 'separator' };
@@ -512,6 +719,7 @@ app.whenReady().then(async () => {
       return {
         label: item.label,
         click: () => {
+          if (fullscreenPaused) return;
           const snap = stateMachine.setManualPose(item.pose, item.expr, item.label);
           pushVisual(snap);
           emitTrigger({ group: item.bubbleGroup, action: item.idleAction, force: true });
@@ -519,15 +727,14 @@ app.whenReady().then(async () => {
       };
     });
 
-    return Menu.buildFromTemplate([
+    const template: Electron.MenuItemConstructorOptions[] = [];
+    if (fullscreenPaused) {
+      template.push({ label: '全屏应用运行中 · 已暂停释放内存', enabled: false }, { type: 'separator' });
+    }
+    template.push(
       {
-        label: isVisible ? '隐藏 Gemini娘' : '显示 Gemini娘',
-        click: () => {
-          if (!petWindow || petWindow.isDestroyed()) return;
-          if (petWindow.isVisible()) petWindow.hide();
-          else petWindow.showInactive();
-          tray?.setContextMenu(buildTrayMenu());
-        }
+        label: manuallyHidden ? '显示 Gemini娘' : '隐藏 Gemini娘',
+        click: () => setPetVisibility(manuallyHidden)
       },
       {
         label: '切回 Antigravity',
@@ -547,6 +754,7 @@ app.whenReady().then(async () => {
       },
       {
         label: '展示动作',
+        enabled: !fullscreenPaused,
         submenu: demoSubmenu
       },
       { type: 'separator' },
@@ -577,23 +785,30 @@ app.whenReady().then(async () => {
         label: '退出桌宠',
         click: () => app.quit()
       }
-    ]);
+    );
+
+    return Menu.buildFromTemplate(template);
   };
 
-  tray = new Tray(createTrayIcon(getTrayColorForState('idle')));
+  tray = new Tray(createTrayIcon(getTrayBadgeColorForState('idle')));
   tray.setToolTip('Gemini娘 · 待命中');
   tray.setContextMenu(buildTrayMenu());
   tray.on('double-click', () => {
-    if (!petWindow || petWindow.isDestroyed()) return;
-    if (petWindow.isVisible()) petWindow.hide();
-    else petWindow.showInactive();
+    setPetVisibility(manuallyHidden);
   });
 
-  processMonitor = new ProcessMonitor();
-  processMonitor.start((running) => {
-    antigravityRunning = running;
-    if (!hasReceivedHookEvent) pushVisual(withProcessStatus(stateMachine.getSnapshot()));
-  });
+  const startProcessMonitor = () => {
+    if (!processMonitor) {
+      processMonitor = new ProcessMonitor();
+    }
+    processMonitor.start((running) => {
+      antigravityRunning = running;
+      if (!hasReceivedHookEvent && !fullscreenPaused) {
+        pushVisual(withProcessStatus(stateMachine.getSnapshot()));
+      }
+    });
+  };
+  startProcessMonitor();
 
   registerIpcHandlers({
     configStore,
@@ -687,57 +902,126 @@ app.whenReady().then(async () => {
     }
   });
 
-  if (process.env.ELECTRON_RENDERER_URL) {
-    void petWindow.loadURL(`${process.env.ELECTRON_RENDERER_URL}/pet/index.html`);
-  } else {
-    void petWindow.loadFile(path.join(__dirname, '../renderer/pet/index.html'));
-  }
-
-  petWindow.webContents.once('did-finish-load', () => {
-    pushVisual(withProcessStatus(stateMachine.getSnapshot()));
-    emitTrigger({ group: 'greeting', force: true });
-  });
-
   globalShortcut.register('CommandOrControl+Alt+G', () => {
-    if (!petWindow || petWindow.isDestroyed()) return;
-    if (petWindow.isVisible()) petWindow.hide();
-    else petWindow.showInactive();
+    setPetVisibility(manuallyHidden);
   });
 
   let lastVisualKey = '';
-  tickTimer = setInterval(() => {
-    const now = Date.now();
-    const signals = aggregator.tick(now);
-    const agg = aggregator.getAggregated(configStore.get().streamSafeMode);
-    stateMachine.setAggregated(agg, now);
-    const snapshot = stateMachine.tick(now);
+  let topmostGuardTick = 0;
 
-    for (const sig of signals) {
-      if (sig.type === 'waiting_user_maybe') {
-        emitTrigger({ group: 'waiting_user_maybe', toolName: sig.toolName }, now);
+  const stopTickLoop = () => {
+    if (tickTimer) {
+      clearInterval(tickTimer);
+      tickTimer = null;
+    }
+  };
+
+  const startTickLoop = () => {
+    if (tickTimer) return;
+    tickTimer = setInterval(() => {
+      if (fullscreenPaused) return;
+      const now = Date.now();
+      const signals = aggregator.tick(now);
+      const agg = aggregator.getAggregated(configStore.get().streamSafeMode);
+      stateMachine.setAggregated(agg, now);
+      const snapshot = stateMachine.tick(now);
+
+      for (const sig of signals) {
+        if (sig.type === 'waiting_user_maybe') {
+          emitTrigger({ group: 'waiting_user_maybe', toolName: sig.toolName }, now);
+        }
+      }
+
+      if (snapshot.state === 'idle' && !snapshot.idleAction && !snapshot.interaction && now >= nextIdleChatterAt) {
+        scheduleNextChatter(now);
+        emitTrigger({ group: 'idle' }, now);
+      }
+
+      const key = `${snapshot.state}|${snapshot.pose}|${snapshot.expr}|${snapshot.interaction ?? ''}|${snapshot.idleAction ?? ''}|${snapshot.tooltipText}`;
+      if (key !== lastVisualKey) {
+        lastVisualKey = key;
+        pushVisual(withProcessStatus(snapshot));
+      }
+
+      topmostGuardTick += 1;
+      if (topmostGuardTick % 2 === 0 && !manuallyHidden) {
+        enforcePetAlwaysOnTop(petWindow);
+      }
+    }, 1000);
+  };
+
+  startTickLoop();
+
+  const handleFullscreenChange = (fullscreen: boolean) => {
+    if (fullscreen) {
+      if (fullscreenPaused) return;
+      fullscreenPaused = true;
+      if (gravityTimer) {
+        clearInterval(gravityTimer);
+        gravityTimer = null;
+      }
+      clearTrayBlink();
+      stopTickLoop();
+      processMonitor?.stop();
+
+      if (petWindow && !petWindow.isDestroyed()) {
+        petWindow.webContents.send(IPC_CHANNELS.PET_PAUSED_CHANGE, true);
+        petWindow.hide();
+      }
+      setTrayImage(null);
+      tray?.setToolTip(FULLSCREEN_TRAY_TOOLTIP);
+      tray?.setContextMenu(buildTrayMenu());
+
+      if (fullscreenReleaseTimer) clearTimeout(fullscreenReleaseTimer);
+      fullscreenReleaseTimer = setTimeout(() => {
+        fullscreenReleaseTimer = null;
+        if (fullscreenPaused) {
+          releasePetWindowMemory();
+        }
+      }, FULLSCREEN_RELEASE_DELAY_MS);
+      return;
+    }
+
+    if (fullscreenReleaseTimer) {
+      clearTimeout(fullscreenReleaseTimer);
+      fullscreenReleaseTimer = null;
+    }
+    if (!fullscreenPaused) return;
+    fullscreenPaused = false;
+    lastVisualKey = '';
+    lastTrayColorKey = '';
+
+    startProcessMonitor();
+    startTickLoop();
+
+    if (!manuallyHidden) {
+      if (!petWindow || petWindow.isDestroyed()) {
+        createPetWindow(!hasEmittedGreeting);
+      } else {
+        petWindow.webContents.send(IPC_CHANNELS.PET_PAUSED_CHANGE, false);
+        petWindow.showInactive();
+        enforcePetAlwaysOnTop(petWindow);
       }
     }
+    pushVisual(withProcessStatus(stateMachine.getSnapshot()));
+    tray?.setContextMenu(buildTrayMenu());
+  };
 
-    if (snapshot.state === 'idle' && !snapshot.idleAction && !snapshot.interaction && now >= nextIdleChatterAt) {
-      scheduleNextChatter(now);
-      emitTrigger({ group: 'idle' }, now);
-    }
-
-    const key = `${snapshot.state}|${snapshot.pose}|${snapshot.expr}|${snapshot.interaction ?? ''}|${snapshot.idleAction ?? ''}|${snapshot.tooltipText}`;
-    if (key !== lastVisualKey) {
-      lastVisualKey = key;
-      pushVisual(withProcessStatus(snapshot));
-    }
-  }, 1000);
+  fullscreenMonitor = new FullscreenMonitor(process.pid);
+  fullscreenMonitor.start(handleFullscreenChange);
 });
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
+  fullscreenMonitor?.stop();
+  fullscreenMonitor = null;
   processMonitor?.stop();
   processMonitor = null;
   removeDisplayListeners?.();
   removeDisplayListeners = null;
   clearTrayBlink();
+  if (fullscreenReleaseTimer) clearTimeout(fullscreenReleaseTimer);
+  fullscreenReleaseTimer = null;
   if (tickTimer) clearInterval(tickTimer);
   if (gravityTimer) clearInterval(gravityTimer);
   if (eventServer) void eventServer.stop();

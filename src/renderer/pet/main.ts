@@ -190,17 +190,21 @@ async function bootstrap(): Promise<void> {
     effects.update(dt, currentVisual, anchors);
   });
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
+  let externallyPaused = false;
+  function syncTickerState(): void {
+    if (document.hidden || externallyPaused) {
       app.ticker.stop();
     } else {
       app.ticker.start();
     }
-  });
+  }
+
+  document.addEventListener('visibilitychange', syncTickerState);
 
   // Bubble timer
   let bubbleTimer: number | null = null;
   window.petApi.onBubbleShow((bubble: BubbleMessage) => {
+    if (externallyPaused) return;
     bubbleEl.textContent = bubble.text;
     bubbleEl.classList.remove('hidden');
     if (bubbleTimer !== null) window.clearTimeout(bubbleTimer);
@@ -293,6 +297,27 @@ async function bootstrap(): Promise<void> {
       activePointerId = null;
     }
   }
+
+  window.petApi.onPausedChange((paused: boolean) => {
+    externallyPaused = paused;
+    syncTickerState();
+    if (paused) {
+      if (bubbleTimer !== null) {
+        window.clearTimeout(bubbleTimer);
+        bubbleTimer = null;
+      }
+      if (hoverTimer !== null) {
+        window.clearTimeout(hoverTimer);
+        hoverTimer = null;
+      }
+      bubbleEl.classList.add('hidden');
+      tooltipEl.classList.add('hidden');
+      releaseDragCapture();
+      pointerMode = 'none';
+      motion.releasePress();
+      updateMousePassThrough(true);
+    }
+  });
 
   window.addEventListener('pointermove', (e) => {
     if (pointerMode === 'drag') {

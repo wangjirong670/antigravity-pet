@@ -27,6 +27,11 @@ const petApi = {
     ipcRenderer.on(IPC_CHANNELS.PET_BUBBLE_SHOW, listener);
     return () => ipcRenderer.removeListener(IPC_CHANNELS.PET_BUBBLE_SHOW, listener);
   },
+  onPausedChange: (cb: (paused: boolean) => void): (() => void) => {
+    const listener = (_event: unknown, paused: boolean) => cb(Boolean(paused));
+    ipcRenderer.on(IPC_CHANNELS.PET_PAUSED_CHANGE, listener);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.PET_PAUSED_CHANGE, listener);
+  },
   onConfigUpdate: (cb: (config: AppConfig) => void): (() => void) => {
     const listener = (_event: unknown, data: AppConfig) => cb(data);
     ipcRenderer.on(IPC_CHANNELS.CONFIG_UPDATE, listener);

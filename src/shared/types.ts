@@ -241,6 +241,7 @@ export interface PetInitialState {
 export const IPC_CHANNELS = {
   PET_VISUAL_UPDATE: 'pet:visual-update',
   PET_BUBBLE_SHOW: 'pet:bubble-show',
+  PET_PAUSED_CHANGE: 'pet:paused-change',
   PET_INTERACTION: 'pet:interaction',
   PET_SET_IGNORE_MOUSE: 'pet:set-ignore-mouse',
   PET_MOVE_WINDOW: 'pet:move-window',

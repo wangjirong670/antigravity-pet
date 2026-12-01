@@ -10,7 +10,10 @@ extraResources:
     to: character/sprites
   - from: character/persona.json
     to: character/persona.json
+  - from: build
+    to: icons
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch:
@@ -19,6 +22,7 @@ win:
       arch:
         - x64
 mac:
+  icon: build/icon.png
   target:
     - target: dmg
       arch:
