@@ -4,6 +4,7 @@ import {
   type AppConfig,
   type BubbleMessage,
   type HooksStatusInfo,
+  type PetAssetsUpdate,
   type PetInitialState,
   type PetInteractionReport,
   type PetVisualSnapshot
@@ -31,6 +32,11 @@ const petApi = {
     const listener = (_event: unknown, paused: boolean) => cb(Boolean(paused));
     ipcRenderer.on(IPC_CHANNELS.PET_PAUSED_CHANGE, listener);
     return () => ipcRenderer.removeListener(IPC_CHANNELS.PET_PAUSED_CHANGE, listener);
+  },
+  onAssetsUpdate: (cb: (update: PetAssetsUpdate) => void): (() => void) => {
+    const listener = (_event: unknown, data: PetAssetsUpdate) => cb(data);
+    ipcRenderer.on(IPC_CHANNELS.PET_ASSETS_UPDATE, listener);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.PET_ASSETS_UPDATE, listener);
   },
   onConfigUpdate: (cb: (config: AppConfig) => void): (() => void) => {
     const listener = (_event: unknown, data: AppConfig) => cb(data);

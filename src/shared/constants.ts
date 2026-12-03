@@ -2,6 +2,19 @@ import type { AppConfig, IdleActionId, PetState, SizePreset } from './types';
 
 export const DEFAULT_PORT = 47821;
 
+export const LOGICAL_CANVAS = {
+  width: 1024,
+  height: 1280,
+  legacyWidth: 768,
+  legacyHeight: 1024,
+  insetLeft: 128,
+  insetTop: 160,
+  insetRight: 128,
+  insetBottom: 96
+} as const;
+
+export const SPRITE_FORMAT_PRIORITY = ['webm', 'webp', 'png'] as const;
+
 export const SIZE_PRESETS: Record<SizePreset, number> = {
   small: 160,
   medium: 220,

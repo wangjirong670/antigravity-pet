@@ -1,4 +1,3 @@
-import { Container, Graphics } from 'pixi.js';
 import type { PetVisualSnapshot } from '@shared/types';
 
 export interface EffectAnchors {
@@ -12,29 +11,35 @@ export interface EffectAnchors {
   centerY: number;
 }
 
-const OUTLINE = 0x2a2344;
-const VIOLET = 0xa78bfa;
-const INDIGO = 0x818cf8;
-const GOLD_LIGHT = 0xfde68a;
-const GOLD = 0xfcd34d;
-const PINK = 0xf9a8d4;
-const SLEEP_LAVENDER = 0xc4b5fd;
-const SWEAT_BLUE = 0x93c5fd;
+const OUTLINE = '#2a2344';
+const VIOLET = '#a78bfa';
+const INDIGO = '#818cf8';
+const GOLD_LIGHT = '#fde68a';
+const GOLD = '#fcd34d';
+const PINK = '#f9a8d4';
+const SLEEP_LAVENDER = '#c4b5fd';
+const SWEAT_BLUE = '#93c5fd';
+const STAR_COLORS = [VIOLET, INDIGO, GOLD_LIGHT, GOLD] as const;
 
-const STROKE = { width: 1.7, color: OUTLINE, join: 'round' as const };
+const STROKE_WIDTH = 1.7;
 const MAX_ELEMENTS = 16;
 
 type Kind = 'z' | 'heart' | 'star' | 'alert' | 'sweat';
 
 interface Particle {
-  g: Graphics;
   kind: Kind;
+  variant: number;
   age: number;
   ttl: number;
   x0: number;
   y0: number;
+  x: number;
+  y: number;
   vx: number;
   vy: number;
+  scale: number;
+  rotation: number;
+  alpha: number;
   spin: number;
   seed: number;
   baseScale: number;
@@ -42,48 +47,113 @@ interface Particle {
   fade: number;
 }
 
-function drawShape(g: Graphics, kind: Kind, variant: number): void {
-  g.clear();
+function drawPolygon(ctx: CanvasRenderingContext2D, points: readonly number[]): void {
+  if (points.length < 4) return;
+  ctx.beginPath();
+  ctx.moveTo(points[0], points[1]);
+  for (let i = 2; i < points.length; i += 2) {
+    ctx.lineTo(points[i], points[i + 1]);
+  }
+  ctx.closePath();
+}
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  const radius = Math.min(r, w * 0.5, h * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function drawShape(ctx: CanvasRenderingContext2D, kind: Kind, variant: number): void {
+  ctx.lineWidth = STROKE_WIDTH;
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
   switch (kind) {
     case 'z': {
-      g.poly([-6.5, -7, 6.5, -7, -2, 3, 6.5, 3, 6.5, 7, -6.5, 7, 2, -3, -6.5, -3])
-        .fill(SLEEP_LAVENDER)
-        .stroke(STROKE);
+      drawPolygon(ctx, [-6.5, -7, 6.5, -7, -2, 3, 6.5, 3, 6.5, 7, -6.5, 7, 2, -3, -6.5, -3]);
+      ctx.fillStyle = SLEEP_LAVENDER;
+      ctx.fill();
+      ctx.stroke();
       break;
     }
     case 'heart': {
-      g.moveTo(0, 6)
-        .bezierCurveTo(-9, -2, -5, -10, 0, -4)
-        .bezierCurveTo(5, -10, 9, -2, 0, 6)
-        .fill(PINK)
-        .stroke(STROKE);
-      g.ellipse(-3, -4, 1.4, 2).fill({ color: 0xffffff, alpha: 0.8 });
+      ctx.beginPath();
+      ctx.moveTo(0, 6);
+      ctx.bezierCurveTo(-9, -2, -5, -10, 0, -4);
+      ctx.bezierCurveTo(5, -10, 9, -2, 0, 6);
+      ctx.closePath();
+      ctx.fillStyle = PINK;
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(-3, -4, 1.4, 2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.fill();
       break;
     }
     case 'star': {
-      const colors = [VIOLET, INDIGO, GOLD_LIGHT, GOLD];
-      g.poly([0, -8, 2.6, -2.6, 8, 0, 2.6, 2.6, 0, 8, -2.6, 2.6, -8, 0, -2.6, -2.6])
-        .fill(colors[variant % colors.length])
-        .stroke(STROKE);
-      g.circle(-1.4, -1.6, 1.1).fill({ color: 0xffffff, alpha: 0.55 });
+      drawPolygon(ctx, [0, -8, 2.6, -2.6, 8, 0, 2.6, 2.6, 0, 8, -2.6, 2.6, -8, 0, -2.6, -2.6]);
+      ctx.fillStyle = STAR_COLORS[variant % STAR_COLORS.length];
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(-1.4, -1.6, 1.1, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.fill();
       break;
     }
     case 'alert': {
-      g.poly([-3, 5, 4, 5, 1, 12]).fill(GOLD_LIGHT).stroke(STROKE);
-      g.roundRect(-8, -11, 16, 19, 6).fill(GOLD_LIGHT).stroke(STROKE);
-      g.roundRect(-1.6, -7, 3.2, 8, 1.5).fill(OUTLINE);
-      g.circle(0, 4.2, 1.7).fill(OUTLINE);
+      drawPolygon(ctx, [-3, 5, 4, 5, 1, 12]);
+      ctx.fillStyle = GOLD_LIGHT;
+      ctx.fill();
+      ctx.stroke();
+
+      drawRoundedRect(ctx, -8, -11, 16, 19, 6);
+      ctx.fillStyle = GOLD_LIGHT;
+      ctx.fill();
+      ctx.stroke();
+
+      drawRoundedRect(ctx, -1.6, -7, 3.2, 8, 1.5);
+      ctx.fillStyle = OUTLINE;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(0, 4.2, 1.7, 0, Math.PI * 2);
+      ctx.fillStyle = OUTLINE;
+      ctx.fill();
       break;
     }
     case 'sweat': {
-      g.moveTo(0, -7)
-        .bezierCurveTo(3.5, -2.5, 5, 0.5, 5, 2.5)
-        .bezierCurveTo(5, 5.8, 2.8, 8, 0, 8)
-        .bezierCurveTo(-2.8, 8, -5, 5.8, -5, 2.5)
-        .bezierCurveTo(-5, 0.5, -3.5, -2.5, 0, -7)
-        .fill(SWEAT_BLUE)
-        .stroke(STROKE);
-      g.ellipse(-1.8, 2.2, 1.1, 1.9).fill({ color: 0xffffff, alpha: 0.7 });
+      ctx.beginPath();
+      ctx.moveTo(0, -7);
+      ctx.bezierCurveTo(3.5, -2.5, 5, 0.5, 5, 2.5);
+      ctx.bezierCurveTo(5, 5.8, 2.8, 8, 0, 8);
+      ctx.bezierCurveTo(-2.8, 8, -5, 5.8, -5, 2.5);
+      ctx.bezierCurveTo(-5, 0.5, -3.5, -2.5, 0, -7);
+      ctx.closePath();
+      ctx.fillStyle = SWEAT_BLUE;
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(-1.8, 2.2, 1.1, 1.9, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.fill();
       break;
     }
   }
@@ -100,29 +170,57 @@ function fadeInOut(p: number, inEnd: number, outStart: number): number {
 }
 
 export class PetEffectsLayer {
-  readonly container = new Container();
-
+  readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D | null;
   private readonly active: Particle[] = [];
-  private readonly free: Graphics[] = [];
+  private width = 0;
+  private height = 0;
+  private dpr = 1;
+  private dirty = false;
   private initialized = false;
   private prevState = '';
   private prevInteraction = '';
   private sleepZTimer = 0;
   private alert: Particle | null = null;
 
+  constructor() {
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'effects-canvas';
+    this.ctx = this.canvas.getContext('2d');
+  }
+
+  resize(width: number, height: number, dpr = window.devicePixelRatio || 1): void {
+    const nextW = Math.max(1, Math.round(width));
+    const nextH = Math.max(1, Math.round(height));
+    const nextDpr = Math.max(1, dpr);
+    if (nextW === this.width && nextH === this.height && nextDpr === this.dpr) return;
+
+    this.width = nextW;
+    this.height = nextH;
+    this.dpr = nextDpr;
+    this.canvas.width = Math.round(nextW * nextDpr);
+    this.canvas.height = Math.round(nextH * nextDpr);
+    this.canvas.style.width = `${nextW}px`;
+    this.canvas.style.height = `${nextH}px`;
+    this.dirty = true;
+  }
+
   private spawn(kind: Kind, x: number, y: number, opts: Partial<Particle> = {}): Particle | null {
     if (this.active.length >= MAX_ELEMENTS) return null;
-    const g = this.free.pop() ?? new Graphics();
-    drawShape(g, kind, Math.floor(Math.random() * 4));
     const p: Particle = {
-      g,
       kind,
+      variant: Math.floor(Math.random() * 4),
       age: 0,
       ttl: 1.5,
       x0: x,
       y0: y,
+      x,
+      y,
       vx: 0,
       vy: 0,
+      scale: 1,
+      rotation: 0,
+      alpha: 0,
       spin: 0,
       seed: Math.random() * Math.PI * 2,
       baseScale: 1,
@@ -130,9 +228,6 @@ export class PetEffectsLayer {
       fade: 1,
       ...opts
     };
-    g.position.set(x, y);
-    g.alpha = 0;
-    this.container.addChild(g);
     this.active.push(p);
     return p;
   }
@@ -140,8 +235,6 @@ export class PetEffectsLayer {
   private recycle(index: number): void {
     const p = this.active[index];
     if (this.alert === p) this.alert = null;
-    this.container.removeChild(p.g);
-    this.free.push(p.g);
     this.active[index] = this.active[this.active.length - 1];
     this.active.pop();
   }
@@ -229,19 +322,16 @@ export class PetEffectsLayer {
     for (let i = this.active.length - 1; i >= 0; i--) {
       const p = this.active[i];
       p.age += dt;
-      const g = p.g;
       let dead = false;
 
       switch (p.kind) {
         case 'z': {
           const t = p.age / p.ttl;
-          g.position.set(
-            p.x0 + 14 * t + 6 * Math.sin(p.age * 2 + p.seed),
-            p.y0 - 20 * easeOutQuad(t)
-          );
-          g.scale.set(p.baseScale * (0.55 + 0.6 * easeOutQuad(t)));
-          g.rotation = -0.12 + 0.08 * Math.sin(p.age * 1.5 + p.seed);
-          g.alpha = fadeInOut(t, 0.15, 0.65);
+          p.x = p.x0 + 14 * t + 6 * Math.sin(p.age * 2 + p.seed);
+          p.y = p.y0 - 20 * easeOutQuad(t);
+          p.scale = p.baseScale * (0.55 + 0.6 * easeOutQuad(t));
+          p.rotation = -0.12 + 0.08 * Math.sin(p.age * 1.5 + p.seed);
+          p.alpha = fadeInOut(t, 0.15, 0.65);
           dead = t >= 1;
           break;
         }
@@ -249,41 +339,44 @@ export class PetEffectsLayer {
           const t = p.age / p.ttl;
           const pop = Math.min(1, p.age / 0.18);
           const popScale = pop < 1 ? 1.25 * pop - 0.25 * pop * pop : 1;
-          g.position.set(p.x0 + 3 * Math.sin(p.age * 3 + p.seed), p.y0 - 25 * easeOutQuad(t));
-          g.scale.set(p.baseScale * popScale);
-          g.rotation = 0.1 * Math.sin(p.age * 2.4 + p.seed);
-          g.alpha = fadeInOut(t, 0.1, 0.6);
+          p.x = p.x0 + 3 * Math.sin(p.age * 3 + p.seed);
+          p.y = p.y0 - 25 * easeOutQuad(t);
+          p.scale = p.baseScale * popScale;
+          p.rotation = 0.1 * Math.sin(p.age * 2.4 + p.seed);
+          p.alpha = fadeInOut(t, 0.1, 0.6);
           dead = t >= 1;
           break;
         }
         case 'star': {
           const t = p.age / p.ttl;
           p.vy += 150 * dt;
-          g.x += p.vx * dt;
-          g.y += p.vy * dt;
-          g.rotation += p.spin * dt;
-          g.scale.set(p.baseScale);
-          g.alpha = fadeInOut(t, 0.08, 0.7);
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.rotation += p.spin * dt;
+          p.scale = p.baseScale;
+          p.alpha = fadeInOut(t, 0.08, 0.7);
           dead = t >= 1;
           break;
         }
         case 'alert': {
-          g.position.set(a.headRightX + 12, a.headRightY - 14);
-          g.scale.set(1 + 0.06 * Math.sin(p.age * 3.2));
+          p.x = a.headRightX + 12;
+          p.y = a.headRightY - 14;
+          p.scale = 1 + 0.06 * Math.sin(p.age * 3.2);
           let alpha = Math.min(1, p.age / 0.2);
           if (p.fading) {
             p.fade -= dt / 0.25;
             alpha *= Math.max(0, p.fade);
             dead = p.fade <= 0;
           }
-          g.alpha = alpha;
+          p.alpha = alpha;
           break;
         }
         case 'sweat': {
           const t = p.age / p.ttl;
-          g.position.set(p.x0, p.y0 + 12 * t * t);
-          g.scale.set(p.baseScale * (0.9 + 0.1 * t));
-          g.alpha = fadeInOut(t, 0.15, 0.6);
+          p.x = p.x0;
+          p.y = p.y0 + 12 * t * t;
+          p.scale = p.baseScale * (0.9 + 0.1 * t);
+          p.alpha = fadeInOut(t, 0.15, 0.6);
           dead = t >= 1;
           break;
         }
@@ -291,5 +384,37 @@ export class PetEffectsLayer {
 
       if (dead) this.recycle(i);
     }
+
+    this.render();
+  }
+
+  private render(): void {
+    const ctx = this.ctx;
+    if (!ctx || this.width <= 0 || this.height <= 0) return;
+
+    if (this.active.length === 0) {
+      if (this.dirty) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        this.dirty = false;
+      }
+      return;
+    }
+
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.clearRect(0, 0, this.width, this.height);
+
+    for (const p of this.active) {
+      if (p.alpha <= 0.001) continue;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.alpha));
+      ctx.translate(p.x, p.y);
+      if (p.rotation !== 0) ctx.rotate(p.rotation);
+      if (p.scale !== 1) ctx.scale(p.scale, p.scale);
+      drawShape(ctx, p.kind, p.variant);
+      ctx.restore();
+    }
+
+    this.dirty = true;
   }
 }

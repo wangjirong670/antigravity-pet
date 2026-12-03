@@ -1,179 +1,217 @@
 import './style.css';
-import { Application, Sprite, Texture } from 'pixi.js';
-import type { BubbleMessage, PetVisualSnapshot, SpriteEntry, SpriteManifest } from '@shared/types';
-import { PetMotionController } from './motion';
+import { LOGICAL_CANVAS } from '@shared/constants';
+import {
+  computeStageLayout,
+  getLogicalGroundY,
+  mapManifestBoxToLogical,
+  type StageLayoutMetrics
+} from '@shared/layout';
+import type {
+  BubbleMessage,
+  PetAssetsUpdate,
+  PetVisualSnapshot,
+  ResolvedSpriteAsset,
+  SpriteBox,
+  SpriteManifest
+} from '@shared/types';
 import { PetEffectsLayer, type EffectAnchors } from './effects';
+import { PetMediaStage } from './media-stage';
+import { PetMotionController, type MotionTransform } from './motion';
 
-interface LoadedSprite {
-  entry: SpriteEntry;
-  texture: Texture;
-  alpha: Uint8Array;
-  width: number;
-  height: number;
-}
-
-async function loadSpriteEntry(entry: SpriteEntry): Promise<LoadedSprite> {
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.src = `pet-asset://sprites/${entry.file}`;
-  await new Promise<void>((resolve, reject) => {
-    img.onload = () => resolve();
-    img.onerror = () => reject(new Error(`Failed to load sprite: ${entry.file}`));
-  });
-
-  const canvas = document.createElement('canvas');
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
-  const ctx = canvas.getContext('2d');
-  const alpha = new Uint8Array(img.naturalWidth * img.naturalHeight);
-  if (ctx) {
-    ctx.drawImage(img, 0, 0);
-    const data = ctx.getImageData(0, 0, img.naturalWidth, img.naturalHeight).data;
-    for (let i = 0; i < alpha.length; i++) {
-      alpha[i] = data[i * 4 + 3];
-    }
-  }
-
-  return {
-    entry,
-    texture: Texture.from(img),
-    alpha,
-    width: img.naturalWidth,
-    height: img.naturalHeight
-  };
-}
-
-function resolveSpriteKey(manifest: SpriteManifest, pose: string, expr: string): string {
+function resolveSpriteKey(
+  manifest: SpriteManifest,
+  assets: Record<string, ResolvedSpriteAsset>,
+  pose: string,
+  expr: string
+): string {
   const exact = `${pose}_${expr}`;
-  if (manifest.sprites[exact]) return exact;
+  if (assets[exact] || manifest.sprites[exact]) return exact;
   const poseMeta = manifest.poses[pose];
   if (poseMeta) {
     const fallback = `${pose}_${poseMeta.defaultExpr}`;
-    if (manifest.sprites[fallback]) return fallback;
+    if (assets[fallback] || manifest.sprites[fallback]) return fallback;
   }
   return 'idle_smile';
 }
 
+function resolveSpriteAsset(
+  manifest: SpriteManifest,
+  assets: Record<string, ResolvedSpriteAsset>,
+  key: string
+): ResolvedSpriteAsset | null {
+  if (assets[key]) return assets[key];
+  const entry = manifest.sprites[key];
+  if (!entry) return null;
+  const lower = entry.file.toLowerCase();
+  const format = lower.endsWith('.webm') ? 'webm' : lower.endsWith('.png') ? 'png' : 'webp';
+  return {
+    key,
+    primary: {
+      file: entry.file,
+      format,
+      source: 'builtin',
+      mtimeMs: 0,
+      url: `pet-asset://sprites/${encodeURIComponent(entry.file)}`,
+      ...(entry.layout ? { layout: entry.layout } : {})
+    },
+    fallbacks: []
+  };
+}
+
+function getLogicalBoxes(
+  manifest: SpriteManifest,
+  key: string
+): { headBox: SpriteBox; bbox: SpriteBox } {
+  const entry = manifest.sprites[key];
+  const rawHead = entry?.headBox ?? { x: 150, y: 0, width: 300, height: 280 };
+  const rawBbox = entry?.bbox ?? { x: 80, y: 0, width: 440, height: 760 };
+  return {
+    headBox: mapManifestBoxToLogical(rawHead, manifest.canvas),
+    bbox: mapManifestBoxToLogical(rawBbox, manifest.canvas)
+  };
+}
+
 async function bootstrap(): Promise<void> {
   const initial = await window.petApi.getInitialState();
-  const manifest = initial.manifest;
+  let manifest: SpriteManifest = initial.manifest;
+  let assetsMap: Record<string, ResolvedSpriteAsset> = initial.assets ?? {};
   let currentVisual: PetVisualSnapshot = initial.visual;
 
   const stageEl = document.getElementById('stage') as HTMLDivElement;
   const bubbleEl = document.getElementById('bubble') as HTMLDivElement;
   const tooltipEl = document.getElementById('tooltip') as HTMLDivElement;
 
-  const app = new Application();
-  await app.init({
-    resizeTo: stageEl,
-    backgroundAlpha: 0,
-    antialias: true,
-    resolution: window.devicePixelRatio || 1,
-    autoDensity: true
-  });
-  stageEl.appendChild(app.canvas);
-
-  const spriteCache = new Map<string, LoadedSprite>();
-  const firstKey = resolveSpriteKey(manifest, currentVisual.pose, currentVisual.expr);
-  if (manifest.sprites[firstKey]) {
-    spriteCache.set(firstKey, await loadSpriteEntry(manifest.sprites[firstKey]));
-  }
-
-  // Warm-load remaining sprites in background
-  void Promise.all(
-    Object.entries(manifest.sprites).map(async ([key, entry]) => {
-      if (!spriteCache.has(key)) {
-        try {
-          spriteCache.set(key, await loadSpriteEntry(entry));
-        } catch {
-          // ignore individual asset error
-        }
-      }
-    })
-  );
-
-  const anchorY = manifest.anchor.groundY / manifest.canvas.height;
-  const petSprite = new Sprite(spriteCache.get(firstKey)?.texture ?? Texture.EMPTY);
-  petSprite.anchor.set(0.5, anchorY);
-  app.stage.addChild(petSprite);
+  const mediaStage = new PetMediaStage(stageEl);
+  const effects = new PetEffectsLayer();
+  stageEl.appendChild(effects.canvas);
 
   const motion = new PetMotionController();
-  const effects = new PetEffectsLayer();
-  app.stage.addChild(effects.container);
 
   let dragVelocityX = 0;
   let configScale = initial.config.scale;
 
-  let activeSpriteKey = firstKey;
+  let activeSpriteKey = resolveSpriteKey(manifest, assetsMap, currentVisual.pose, currentVisual.expr);
   let isBlinking = false;
   let nextBlinkAt = performance.now() + 3000 + Math.random() * 2500;
   let blinkEndAt = 0;
 
-  function applyCurrentTexture(): void {
-    const poseMeta = manifest.poses[currentVisual.pose];
-    const targetExpr =
-      isBlinking && poseMeta?.blinkExpr && !currentVisual.interaction
-        ? poseMeta.blinkExpr
-        : currentVisual.expr;
-    const key = resolveSpriteKey(manifest, currentVisual.pose, targetExpr);
-    if (key !== activeSpriteKey && spriteCache.has(key)) {
-      activeSpriteKey = key;
-      petSprite.texture = spriteCache.get(key)!.texture;
-    } else if (!spriteCache.has(key) && manifest.sprites[key]) {
-      void loadSpriteEntry(manifest.sprites[key]).then((loaded) => {
-        spriteCache.set(key, loaded);
-        activeSpriteKey = key;
-        petSprite.texture = loaded.texture;
-      });
+  let currentLayout: StageLayoutMetrics = computeStageLayout(
+    stageEl.clientWidth || window.innerWidth,
+    stageEl.clientHeight || window.innerHeight,
+    getLogicalGroundY(manifest)
+  );
+  let currentMotion: MotionTransform = {
+    offsetX: 0,
+    offsetY: 0,
+    scaleX: 1,
+    scaleY: 1,
+    rotation: 0
+  };
+
+  function syncViewportSize(): void {
+    const w = stageEl.clientWidth || window.innerWidth;
+    const h = stageEl.clientHeight || window.innerHeight;
+    effects.resize(w, h, window.devicePixelRatio || 1);
+    currentLayout = computeStageLayout(w, h, getLogicalGroundY(manifest));
+    mediaStage.applyLayout(currentLayout, currentMotion);
+  }
+
+  function warmStaticAssets(): void {
+    for (const resolved of Object.values(assetsMap)) {
+      if (resolved.primary.format !== 'webm') {
+        mediaStage.warmImageAsset(resolved.primary);
+      }
     }
   }
 
-  function updateLayout(): { scale: number; spriteX: number; spriteY: number } {
-    const w = app.screen.width;
-    const h = app.screen.height;
-    const topMargin = 78;
-    const bottomPad = 2;
-    const availH = Math.max(80, h - topMargin - bottomPad);
-    const scale = Math.min(w / manifest.canvas.width, availH / manifest.anchor.groundY);
-    const spriteX = w * 0.5;
-    const spriteY = h - bottomPad;
-    return { scale, spriteX, spriteY };
+  function applyCurrentMedia(force = false): void {
+    const poseMeta = manifest.poses[currentVisual.pose];
+    const baseKey = resolveSpriteKey(manifest, assetsMap, currentVisual.pose, currentVisual.expr);
+    const baseAsset = resolveSpriteAsset(manifest, assetsMap, baseKey);
+    const suppressBlink = baseAsset?.primary.format === 'webm';
+    const targetExpr =
+      !suppressBlink && isBlinking && poseMeta?.blinkExpr && !currentVisual.interaction
+        ? poseMeta.blinkExpr
+        : currentVisual.expr;
+
+    const key = resolveSpriteKey(manifest, assetsMap, currentVisual.pose, targetExpr);
+    const resolved = resolveSpriteAsset(manifest, assetsMap, key);
+    if (!resolved) return;
+
+    activeSpriteKey = key;
+    void mediaStage.showAsset(key, resolved, { force });
   }
 
-  function toScreenCoords(cx: number, cy: number): { x: number; y: number } {
-    const lx = (cx - manifest.canvas.width * 0.5) * petSprite.scale.x;
-    const ly = (cy - manifest.canvas.height * anchorY) * petSprite.scale.y;
-    const cos = Math.cos(petSprite.rotation);
-    const sin = Math.sin(petSprite.rotation);
-    return { x: petSprite.x + lx * cos - ly * sin, y: petSprite.y + lx * sin + ly * cos };
+  syncViewportSize();
+  const firstAsset = resolveSpriteAsset(manifest, assetsMap, activeSpriteKey);
+  if (firstAsset) {
+    await mediaStage.showAsset(activeSpriteKey, firstAsset, { force: true });
+  }
+  warmStaticAssets();
+
+  function toScreenCoords(lx: number, ly: number): { x: number; y: number } {
+    const dx = (lx - LOGICAL_CANVAS.width * 0.5) * currentLayout.scale * currentMotion.scaleX;
+    const dy = (ly - currentLayout.logicalGroundY) * currentLayout.scale * currentMotion.scaleY;
+    const cos = Math.cos(currentMotion.rotation);
+    const sin = Math.sin(currentMotion.rotation);
+    return {
+      x: currentLayout.pivotX + currentMotion.offsetX + dx * cos - dy * sin,
+      y: currentLayout.pivotY + currentMotion.offsetY + dx * sin + dy * cos
+    };
   }
 
-  app.ticker.add((ticker) => {
-    const now = performance.now();
-    const dt = Math.min(ticker.deltaMS / 1000, 0.05);
+  function toLogicalCoords(clientX: number, clientY: number): { lx: number; ly: number } | null {
+    const scaleX = currentLayout.scale * currentMotion.scaleX;
+    const scaleY = currentLayout.scale * currentMotion.scaleY;
+    if (scaleX <= 0 || scaleY <= 0) return null;
+
+    const dx = clientX - (currentLayout.pivotX + currentMotion.offsetX);
+    const dy = clientY - (currentLayout.pivotY + currentMotion.offsetY);
+    const cos = Math.cos(currentMotion.rotation);
+    const sin = Math.sin(currentMotion.rotation);
+    const ux = dx * cos + dy * sin;
+    const uy = -dx * sin + dy * cos;
+
+    const lx = ux / scaleX + LOGICAL_CANVAS.width * 0.5;
+    const ly = uy / scaleY + currentLayout.logicalGroundY;
+    if (lx < 0 || ly < 0 || lx >= LOGICAL_CANVAS.width || ly >= LOGICAL_CANVAS.height) {
+      return null;
+    }
+    return { lx, ly };
+  }
+
+  let externallyPaused = false;
+  let rafId: number | null = null;
+  let lastFrameTime = performance.now();
+
+  function tickFrame(now: number): void {
+    rafId = null;
+    if (document.hidden || externallyPaused) return;
+
+    const dt = Math.min(Math.max((now - lastFrameTime) / 1000, 0), 0.05);
+    lastFrameTime = now;
 
     if (!isBlinking && now >= nextBlinkAt) {
       isBlinking = true;
       blinkEndAt = now + 130;
-      applyCurrentTexture();
+      applyCurrentMedia();
     } else if (isBlinking && now >= blinkEndAt) {
       isBlinking = false;
       nextBlinkAt = now + 3200 + Math.random() * 2800;
-      applyCurrentTexture();
+      applyCurrentMedia();
     }
 
-    const { scale, spriteX, spriteY } = updateLayout();
-    const m = motion.update(dt, currentVisual, dragVelocityX);
+    const w = stageEl.clientWidth || window.innerWidth;
+    const h = stageEl.clientHeight || window.innerHeight;
+    currentLayout = computeStageLayout(w, h, getLogicalGroundY(manifest));
+    effects.resize(w, h, window.devicePixelRatio || 1);
+
+    currentMotion = motion.update(dt, currentVisual, dragVelocityX);
     dragVelocityX *= Math.exp(-6 * dt);
+    mediaStage.applyLayout(currentLayout, currentMotion);
 
-    petSprite.position.set(spriteX + m.offsetX, spriteY + m.offsetY);
-    petSprite.scale.set(scale * m.scaleX, scale * m.scaleY);
-    petSprite.rotation = m.rotation;
-
-    const loaded = spriteCache.get(activeSpriteKey);
-    const hb = loaded?.entry.headBox ?? { x: 150, y: 0, width: 300, height: 280 };
-    const bb = loaded?.entry.bbox ?? { x: 80, y: 0, width: 440, height: 760 };
-    const headTop = toScreenCoords(hb.x + hb.width * 0.5, hb.y + 6);
+    const { headBox: hb, bbox: bb } = getLogicalBoxes(manifest, activeSpriteKey);
+    const headTop = toScreenCoords(hb.x + hb.width * 0.5, hb.y + 8);
     const headRight = toScreenCoords(hb.x + hb.width * 0.92, hb.y + hb.height * 0.12);
     const headLeft = toScreenCoords(hb.x + hb.width * 0.08, hb.y + hb.height * 0.18);
     const center = toScreenCoords(bb.x + bb.width * 0.5, bb.y + bb.height * 0.45);
@@ -188,18 +226,26 @@ async function bootstrap(): Promise<void> {
       centerY: center.y
     };
     effects.update(dt, currentVisual, anchors);
-  });
 
-  let externallyPaused = false;
-  function syncTickerState(): void {
-    if (document.hidden || externallyPaused) {
-      app.ticker.stop();
-    } else {
-      app.ticker.start();
+    rafId = window.requestAnimationFrame(tickFrame);
+  }
+
+  function syncLoopState(): void {
+    const shouldPause = document.hidden || externallyPaused;
+    mediaStage.setPaused(shouldPause);
+    if (shouldPause) {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    } else if (rafId === null) {
+      lastFrameTime = performance.now();
+      rafId = window.requestAnimationFrame(tickFrame);
     }
   }
 
-  document.addEventListener('visibilitychange', syncTickerState);
+  document.addEventListener('visibilitychange', syncLoopState);
+  syncLoopState();
 
   // Bubble timer
   let bubbleTimer: number | null = null;
@@ -217,7 +263,40 @@ async function bootstrap(): Promise<void> {
   window.petApi.onVisualUpdate((snapshot: PetVisualSnapshot) => {
     currentVisual = snapshot;
     tooltipEl.textContent = snapshot.tooltipText;
-    applyCurrentTexture();
+    applyCurrentMedia();
+  });
+
+  window.petApi.onAssetsUpdate((update: PetAssetsUpdate) => {
+    manifest = update.manifest;
+    assetsMap = update.assets ?? {};
+
+    const validUrls = new Set<string>();
+    for (const item of Object.values(assetsMap)) {
+      validUrls.add(item.primary.url);
+      for (const fb of item.fallbacks) {
+        validUrls.add(fb.url);
+      }
+    }
+    mediaStage.pruneAlphaCache(validUrls);
+
+    const changedSet = update.changedKeys ? new Set(update.changedKeys) : null;
+    if (!changedSet) {
+      warmStaticAssets();
+      applyCurrentMedia(true);
+      return;
+    }
+
+    for (const key of changedSet) {
+      const resolved = assetsMap[key];
+      if (resolved && resolved.primary.format !== 'webm') {
+        mediaStage.warmImageAsset(resolved.primary);
+      }
+    }
+
+    const baseKey = resolveSpriteKey(manifest, assetsMap, currentVisual.pose, currentVisual.expr);
+    if (changedSet.has(activeSpriteKey) || changedSet.has(baseKey)) {
+      applyCurrentMedia(true);
+    }
   });
 
   // Pixel-level hit testing & interactions
@@ -236,24 +315,6 @@ async function bootstrap(): Promise<void> {
   let lastDragScreenX = 0;
   let lastDragMoveAt = 0;
 
-  function toCanvasCoords(clientX: number, clientY: number): { cx: number; cy: number } | null {
-    const scaleX = petSprite.scale.x;
-    const scaleY = petSprite.scale.y;
-    if (scaleX <= 0 || scaleY <= 0) return null;
-    const dx = clientX - petSprite.x;
-    const dy = clientY - petSprite.y;
-    const cos = Math.cos(petSprite.rotation);
-    const sin = Math.sin(petSprite.rotation);
-    const rx = dx * cos + dy * sin;
-    const ry = -dx * sin + dy * cos;
-    const cx = rx / scaleX + manifest.canvas.width * 0.5;
-    const cy = ry / scaleY + manifest.canvas.height * anchorY;
-    if (cx < 0 || cy < 0 || cx >= manifest.canvas.width || cy >= manifest.canvas.height) {
-      return null;
-    }
-    return { cx, cy };
-  }
-
   function isOpaqueAt(clientX: number, clientY: number): boolean {
     if (!bubbleEl.classList.contains('hidden')) {
       const rect = bubbleEl.getBoundingClientRect();
@@ -262,20 +323,22 @@ async function bootstrap(): Promise<void> {
       }
     }
 
-    const loaded = spriteCache.get(activeSpriteKey);
-    const coords = toCanvasCoords(clientX, clientY);
-    if (!loaded || !coords) return false;
-    const ix = Math.min(loaded.width - 1, Math.max(0, Math.floor(coords.cx)));
-    const iy = Math.min(loaded.height - 1, Math.max(0, Math.floor(coords.cy)));
-    return loaded.alpha[iy * loaded.width + ix] > 16;
+    const coords = toLogicalCoords(clientX, clientY);
+    if (!coords) return false;
+    const { bbox } = getLogicalBoxes(manifest, activeSpriteKey);
+    return mediaStage.isOpaqueAtLogical(coords.lx, coords.ly, bbox);
   }
 
   function isInHeadBox(clientX: number, clientY: number): boolean {
-    const loaded = spriteCache.get(activeSpriteKey);
-    const coords = toCanvasCoords(clientX, clientY);
-    if (!loaded || !coords) return false;
-    const hb = loaded.entry.headBox;
-    return coords.cx >= hb.x && coords.cx <= hb.x + hb.width && coords.cy >= hb.y && coords.cy <= hb.y + hb.height;
+    const coords = toLogicalCoords(clientX, clientY);
+    if (!coords) return false;
+    const { headBox: hb } = getLogicalBoxes(manifest, activeSpriteKey);
+    return (
+      coords.lx >= hb.x &&
+      coords.lx <= hb.x + hb.width &&
+      coords.ly >= hb.y &&
+      coords.ly <= hb.y + hb.height
+    );
   }
 
   function updateMousePassThrough(ignore: boolean): void {
@@ -300,7 +363,7 @@ async function bootstrap(): Promise<void> {
 
   window.petApi.onPausedChange((paused: boolean) => {
     externallyPaused = paused;
-    syncTickerState();
+    syncLoopState();
     if (paused) {
       if (bubbleTimer !== null) {
         window.clearTimeout(bubbleTimer);
@@ -337,7 +400,10 @@ async function bootstrap(): Promise<void> {
 
     if (pointerMode === 'down') {
       const dist = Math.hypot(e.clientX - downClientX, e.clientY - downClientY);
-      if (isInHeadBox(downClientX, downClientY) && Math.abs(e.clientX - downClientX) > Math.abs(e.clientY - downClientY) * 1.4) {
+      if (
+        isInHeadBox(downClientX, downClientY) &&
+        Math.abs(e.clientX - downClientX) > Math.abs(e.clientY - downClientY) * 1.4
+      ) {
         petTravel += Math.abs(e.clientX - lastMoveClientX);
         lastMoveClientX = e.clientX;
         if (petTravel >= 28) {
@@ -467,7 +533,7 @@ async function bootstrap(): Promise<void> {
   );
 
   window.addEventListener('resize', () => {
-    app.resize();
+    syncViewportSize();
   });
 
   window.petApi.onConfigUpdate((config) => {
@@ -475,7 +541,7 @@ async function bootstrap(): Promise<void> {
     if (wheelTimer === null) {
       wheelScale = config.scale;
     }
-    window.requestAnimationFrame(() => app.resize());
+    window.requestAnimationFrame(() => syncViewportSize());
   });
 }
 

@@ -156,10 +156,37 @@ export interface SpritePoseMeta {
   exprs: ExprId[];
 }
 
+export type SpriteAssetFormat = 'webm' | 'webp' | 'png';
+export type SpriteAssetSource = 'custom' | 'builtin';
+export type SpriteLayoutMode = 'full' | 'legacy-inset';
+
+export interface SpriteAssetCandidate {
+  file: string;
+  format: SpriteAssetFormat;
+  source: SpriteAssetSource;
+  mtimeMs: number;
+  url: string;
+  layout?: SpriteLayoutMode;
+}
+
+export interface ResolvedSpriteAsset {
+  key: string;
+  primary: SpriteAssetCandidate;
+  fallbacks: SpriteAssetCandidate[];
+}
+
+export interface PetAssetsUpdate {
+  manifest: SpriteManifest;
+  assets: Record<string, ResolvedSpriteAsset>;
+  changedKeys?: string[];
+  revision: number;
+}
+
 export interface SpriteEntry {
   pose: PoseId;
   expr: ExprId;
   file: string;
+  layout?: SpriteLayoutMode;
   bbox: SpriteBox;
   headBox: SpriteBox;
 }
@@ -236,12 +263,15 @@ export interface PetInitialState {
   config: AppConfig;
   visual: PetVisualSnapshot;
   manifest: SpriteManifest;
+  assets: Record<string, ResolvedSpriteAsset>;
+  assetsRevision: number;
 }
 
 export const IPC_CHANNELS = {
   PET_VISUAL_UPDATE: 'pet:visual-update',
   PET_BUBBLE_SHOW: 'pet:bubble-show',
   PET_PAUSED_CHANGE: 'pet:paused-change',
+  PET_ASSETS_UPDATE: 'pet:assets-update',
   PET_INTERACTION: 'pet:interaction',
   PET_SET_IGNORE_MOUSE: 'pet:set-ignore-mouse',
   PET_MOVE_WINDOW: 'pet:move-window',

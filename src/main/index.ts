@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import {
   BrowserWindow,
   Menu,
@@ -8,11 +7,15 @@ import {
   app,
   globalShortcut,
   nativeImage,
-  net,
   protocol,
   screen
 } from 'electron';
-import { DEFAULT_TIMINGS, SIZE_PRESETS } from '@shared/constants';
+import { DEFAULT_TIMINGS } from '@shared/constants';
+import {
+  computeGroundedWindowY,
+  computePetWindowMetrics,
+  type PetWindowMetrics
+} from '@shared/layout';
 import {
   IPC_CHANNELS,
   type AppConfig,
@@ -23,7 +26,8 @@ import {
   type PersonaGroup,
   type PetInteractionReport,
   type PetVisualSnapshot,
-  type PoseId
+  type PoseId,
+  type SpriteManifest
 } from '@shared/types';
 import { LocalLineProvider } from '@providers/local-line-provider';
 import {
@@ -34,7 +38,11 @@ import {
   resolveTrayIconPath,
   resolveWindowIconPath
 } from './app-icons';
-import { AssetLoader } from './asset-loader';
+import {
+  AssetLoader,
+  createSpriteAssetResponse,
+  parseSpriteAssetRequestUrl
+} from './asset-loader';
 import { syncAutoLaunch } from './auto-launch';
 import { BubbleScheduler, type BubbleTrigger } from './bubble-scheduler';
 import { ConfigStore } from './config-store';
@@ -54,7 +62,8 @@ protocol.registerSchemesAsPrivileged([
       standard: true,
       secure: true,
       supportFetchAPI: true,
-      corsEnabled: true
+      corsEnabled: true,
+      stream: true
     }
   }
 ]);
@@ -207,13 +216,8 @@ function createTrayIcon(badgeRgb: [number, number, number] | null): Electron.Nat
   return icon;
 }
 
-function computeWindowSize(config: AppConfig): { width: number; height: number } {
-  const petHeight = Math.round(SIZE_PRESETS[config.sizePreset] * config.scale);
-  const petWidth = Math.round(petHeight * 0.75);
-  return {
-    width: Math.max(240, petWidth + 80),
-    height: petHeight + 115
-  };
+function computeWindowSize(config: AppConfig, manifest?: SpriteManifest): PetWindowMetrics {
+  return computePetWindowMetrics(config, manifest);
 }
 
 let petWindow: BrowserWindow | null = null;
@@ -223,6 +227,7 @@ let eventServer: EventServer | null = null;
 let tickTimer: NodeJS.Timeout | null = null;
 let gravityTimer: NodeJS.Timeout | null = null;
 let fullscreenReleaseTimer: NodeJS.Timeout | null = null;
+let stopAssetWatcher: (() => void) | null = null;
 let nextIdleChatterAt = 0;
 let lastTrayColorKey = '';
 let trayBlinkTimer: NodeJS.Timeout | null = null;
@@ -294,7 +299,11 @@ function pushBubble(bubble: BubbleMessage | null): void {
   }
 }
 
-function snapWindowWithGravity(win: BrowserWindow, configStore: ConfigStore): void {
+function snapWindowWithGravity(
+  win: BrowserWindow,
+  configStore: ConfigStore,
+  groundOffsetFromBottom = 0
+): void {
   if (gravityTimer) {
     clearInterval(gravityTimer);
     gravityTimer = null;
@@ -307,7 +316,7 @@ function snapWindowWithGravity(win: BrowserWindow, configStore: ConfigStore): vo
     Math.max(workArea.x, bounds.x),
     workArea.x + workArea.width - bounds.width
   );
-  const targetY = workArea.y + workArea.height - bounds.height;
+  const targetY = computeGroundedWindowY(workArea, display.bounds, bounds.height, groundOffsetFromBottom);
 
   const startY = bounds.y;
   const deltaY = targetY - startY;
@@ -356,7 +365,8 @@ function resizePetWindow(
   width: number,
   height: number,
   configStore: ConfigStore,
-  gravityEnabled: boolean
+  gravityEnabled: boolean,
+  groundOffsetFromBottom = 0
 ): void {
   if (gravityTimer) {
     clearInterval(gravityTimer);
@@ -370,8 +380,8 @@ function resizePetWindow(
     wa.x + wa.width - width
   );
   const nextY = gravityEnabled
-    ? wa.y + wa.height - height
-    : Math.min(Math.max(wa.y, Math.round(prev.y + prev.height - height)), wa.y + wa.height - height);
+    ? computeGroundedWindowY(wa, display.bounds, height, groundOffsetFromBottom)
+    : Math.min(Math.max(wa.y, Math.round(prev.y + prev.height - height)), display.bounds.y + display.bounds.height - height);
 
   win.setResizable(true);
   win.setMinimumSize(1, 1);
@@ -418,7 +428,12 @@ function createOrFocusSettingsWindow(): void {
   });
 }
 
-function getInitialWindowPosition(config: AppConfig, width: number, height: number): { x: number; y: number } {
+function getInitialWindowPosition(
+  config: AppConfig,
+  width: number,
+  height: number,
+  groundOffsetFromBottom = 0
+): { x: number; y: number } {
   const primary = screen.getPrimaryDisplay();
   const saved = config.displayPositions[String(primary.id)];
   if (saved) {
@@ -435,7 +450,7 @@ function getInitialWindowPosition(config: AppConfig, width: number, height: numb
   const wa = primary.workArea;
   return {
     x: wa.x + wa.width - width - 24,
-    y: wa.y + wa.height - height
+    y: computeGroundedWindowY(wa, primary.bounds, height, groundOffsetFromBottom)
   };
 }
 
@@ -453,19 +468,32 @@ app.whenReady().then(async () => {
   const configStore = new ConfigStore(path.join(userDataDir, 'config.json'));
   const assetLoader = new AssetLoader({ customDir: path.join(userDataDir, 'custom') });
 
-  const manifest = assetLoader.loadManifest();
+  let currentManifest = assetLoader.loadManifest();
+  let currentAssets = assetLoader.resolveAllSprites(currentManifest).assets;
+  let assetsRevision = 1;
   const persona = assetLoader.loadPersona();
   const initialConfig = configStore.get();
   syncAutoLaunch(initialConfig.autoLaunch);
 
   protocol.handle('pet-asset', (request) => {
-    const reqUrl = new URL(request.url);
-    const fileName = path.basename(reqUrl.pathname);
-    const resolved = assetLoader.resolveSpritePath(fileName);
+    const parsed = parseSpriteAssetRequestUrl(request.url);
+    if (!parsed) {
+      return new Response('Bad Request', { status: 400 });
+    }
+    const resolved = assetLoader.resolveSpritePath(parsed.fileName, parsed.source);
     if (!resolved || !fs.existsSync(resolved)) {
       return new Response('Not Found', { status: 404 });
     }
-    return net.fetch(pathToFileURL(resolved).toString());
+    return createSpriteAssetResponse(resolved, request);
+  });
+
+  stopAssetWatcher = assetLoader.watchSprites((update) => {
+    currentManifest = update.manifest;
+    currentAssets = update.assets;
+    assetsRevision = update.revision;
+    if (petWindow && !petWindow.isDestroyed()) {
+      petWindow.webContents.send(IPC_CHANNELS.PET_ASSETS_UPDATE, update);
+    }
   });
 
   const lineProvider = new LocalLineProvider(persona);
@@ -560,8 +588,10 @@ app.whenReady().then(async () => {
   const createPetWindow = (emitGreeting: boolean) => {
     if (petWindow && !petWindow.isDestroyed()) return;
     const cfg = configStore.get();
-    const winSize = computeWindowSize(cfg);
-    const startPos = lastPetPosition ?? getInitialWindowPosition(cfg, winSize.width, winSize.height);
+    const winSize = computeWindowSize(cfg, currentManifest);
+    const startPos =
+      lastPetPosition ??
+      getInitialWindowPosition(cfg, winSize.width, winSize.height, winSize.groundOffsetFromBottom);
 
     const win = new BrowserWindow({
       width: winSize.width,
@@ -815,7 +845,9 @@ app.whenReady().then(async () => {
     getInitialState: () => ({
       config: configStore.get(),
       visual: withProcessStatus(stateMachine.getSnapshot()),
-      manifest
+      manifest: currentManifest,
+      assets: currentAssets,
+      assetsRevision
     }),
     getEventServerStatus: () =>
       eventServer?.getStatus() ?? {
@@ -859,7 +891,8 @@ app.whenReady().then(async () => {
         if (res.interaction) {
           emitTrigger({ group: res.interaction }, now);
         } else if (report.type === 'drag_end' && configStore.get().gravityEnabled && petWindow && !petWindow.isDestroyed()) {
-          snapWindowWithGravity(petWindow, configStore);
+          const metrics = computeWindowSize(configStore.get(), currentManifest);
+          snapWindowWithGravity(petWindow, configStore, metrics.groundOffsetFromBottom);
         }
       }
     },
@@ -882,8 +915,15 @@ app.whenReady().then(async () => {
         }
       }
       if ((next.sizePreset !== prev.sizePreset || next.scale !== prev.scale) && petWindow && !petWindow.isDestroyed()) {
-        const nextSize = computeWindowSize(next);
-        resizePetWindow(petWindow, nextSize.width, nextSize.height, configStore, next.gravityEnabled);
+        const nextSize = computeWindowSize(next, currentManifest);
+        resizePetWindow(
+          petWindow,
+          nextSize.width,
+          nextSize.height,
+          configStore,
+          next.gravityEnabled,
+          nextSize.groundOffsetFromBottom
+        );
       }
       tray?.setContextMenu(buildTrayMenu());
       if (petWindow && !petWindow.isDestroyed()) {
@@ -1019,6 +1059,8 @@ app.on('will-quit', () => {
   processMonitor = null;
   removeDisplayListeners?.();
   removeDisplayListeners = null;
+  stopAssetWatcher?.();
+  stopAssetWatcher = null;
   clearTrayBlink();
   if (fullscreenReleaseTimer) clearTimeout(fullscreenReleaseTimer);
   fullscreenReleaseTimer = null;
