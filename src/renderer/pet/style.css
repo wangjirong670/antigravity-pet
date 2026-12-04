@@ -32,7 +32,6 @@ body {
   top: 0;
   background: transparent;
   pointer-events: none;
-  will-change: transform;
   z-index: 1;
 }
 
@@ -51,11 +50,24 @@ body {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+  z-index: 1;
+}
+
+.media-slot.leaving {
+  opacity: 0;
+  visibility: visible;
+  z-index: 1;
+  transition: opacity 90ms ease-out 40ms;
+}
+
+.media-slot.crossfade {
+  transition: opacity 140ms ease;
 }
 
 .media-slot.active {
   opacity: 1;
   visibility: visible;
+  z-index: 2;
 }
 
 .pet-media-el {
@@ -88,6 +100,13 @@ body {
   top: 12.5%;
   width: 75%;
   height: 80%;
+}
+
+.pet-media-el.layout-contain-height {
+  left: 2.0256%;
+  top: 0%;
+  width: 95.9488%;
+  height: 100%;
 }
 
 .effects-canvas {

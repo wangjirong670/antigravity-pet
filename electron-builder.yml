@@ -8,6 +8,8 @@ files:
 extraResources:
   - from: character/sprites
     to: character/sprites
+  - from: character/animations
+    to: character/animations
   - from: character/persona.json
     to: character/persona.json
   - from: build

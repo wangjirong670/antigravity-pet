@@ -3,6 +3,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { SPRITE_FORMAT_PRIORITY } from '@shared/constants';
 import type {
+  AnimationManifest,
   PersonaData,
   PetAssetsUpdate,
   ResolvedSpriteAsset,
@@ -62,12 +63,25 @@ export function buildSpriteAssetUrl(
   return `pet-asset://sprites/${source}/${encodeURIComponent(fileName)}?v=${version}`;
 }
 
-export function parseSpriteAssetRequestUrl(
+export function buildAnimationAssetUrl(
+  source: SpriteAssetSource,
+  fileName: string,
+  mtimeMs: number,
+  size?: number
+): string {
+  const version = size !== undefined ? `${Math.round(mtimeMs)}-${size}` : `${Math.round(mtimeMs)}`;
+  return `pet-asset://animations/${source}/${encodeURIComponent(fileName)}?v=${version}`;
+}
+
+export function parseAssetRequestUrl(
   rawUrl: string
-): { source?: SpriteAssetSource; fileName: string } | null {
+): { collection: 'sprites' | 'animations'; source?: SpriteAssetSource; fileName: string } | null {
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== 'pet-asset:') return null;
+    const collection = parsed.hostname === 'animations' ? 'animations' : parsed.hostname === 'sprites' ? 'sprites' : null;
+    if (!collection) return null;
+
     const rawSegments = parsed.pathname.split('/').filter(Boolean);
     if (rawSegments.length === 0) return null;
 
@@ -79,15 +93,25 @@ export function parseSpriteAssetRequestUrl(
     }
 
     if (decoded.length === 1) {
-      return { fileName: decoded[0] };
+      return { collection, fileName: decoded[0] };
     }
     if (decoded.length === 2 && (decoded[0] === 'custom' || decoded[0] === 'builtin')) {
-      return { source: decoded[0], fileName: decoded[1] };
+      return { collection, source: decoded[0], fileName: decoded[1] };
     }
     return null;
   } catch {
     return null;
   }
+}
+
+export function parseSpriteAssetRequestUrl(
+  rawUrl: string
+): { source?: SpriteAssetSource; fileName: string } | null {
+  const parsed = parseAssetRequestUrl(rawUrl);
+  if (!parsed || parsed.collection !== 'sprites') return null;
+  return parsed.source
+    ? { source: parsed.source, fileName: parsed.fileName }
+    : { fileName: parsed.fileName };
 }
 
 export function createSpriteAssetResponse(filePath: string, request: Request): Response {
@@ -210,6 +234,14 @@ export class AssetLoader {
     return this.customDir ? path.join(this.customDir, 'sprites') : undefined;
   }
 
+  get builtinAnimationsDir(): string {
+    return path.join(this.builtinDir, 'animations');
+  }
+
+  get customAnimationsDir(): string | undefined {
+    return this.customDir ? path.join(this.customDir, 'animations') : undefined;
+  }
+
   loadPersona(): PersonaData {
     if (this.customDir) {
       const customPath = path.join(this.customDir, 'persona.json');
@@ -246,6 +278,64 @@ export class AssetLoader {
 
     const builtinPath = path.join(this.builtinSpritesDir, 'manifest.json');
     return JSON.parse(fs.readFileSync(builtinPath, 'utf8')) as SpriteManifest;
+  }
+
+  loadAnimationManifest(): AnimationManifest | null {
+    if (this.customAnimationsDir) {
+      const customPath = path.join(this.customAnimationsDir, 'manifest.json');
+      if (fs.existsSync(customPath)) {
+        try {
+          const parsed = JSON.parse(fs.readFileSync(customPath, 'utf8')) as AnimationManifest;
+          if (parsed && Array.isArray(parsed.animations) && parsed.canvas) {
+            return parsed;
+          }
+        } catch {
+          // fallback to builtin animation manifest
+        }
+      }
+    }
+
+    const builtinPath = path.join(this.builtinAnimationsDir, 'manifest.json');
+    if (!fs.existsSync(builtinPath)) {
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(fs.readFileSync(builtinPath, 'utf8')) as AnimationManifest;
+      if (parsed && Array.isArray(parsed.animations) && parsed.canvas) {
+        return parsed;
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  resolveAnimationPath(fileName: string, source?: SpriteAssetSource): string | null {
+    const safeName = path.basename(fileName);
+    if (!safeName || safeName !== fileName || safeName === '.' || safeName === '..') {
+      return null;
+    }
+
+    if (source === 'custom') {
+      if (!this.customAnimationsDir) return null;
+      const customFile = path.join(this.customAnimationsDir, safeName);
+      return fs.existsSync(customFile) ? customFile : null;
+    }
+
+    if (source === 'builtin') {
+      const builtinFile = path.join(this.builtinAnimationsDir, safeName);
+      return fs.existsSync(builtinFile) ? builtinFile : null;
+    }
+
+    if (this.customAnimationsDir) {
+      const customFile = path.join(this.customAnimationsDir, safeName);
+      if (fs.existsSync(customFile)) {
+        return customFile;
+      }
+    }
+
+    const builtinFile = path.join(this.builtinAnimationsDir, safeName);
+    return fs.existsSync(builtinFile) ? builtinFile : null;
   }
 
   resolveSpritePath(fileName: string, source?: SpriteAssetSource): string | null {
@@ -342,15 +432,79 @@ export class AssetLoader {
 
   private toCandidate(
     scanned: ScannedFile,
-    layout?: SpriteAssetCandidate['layout']
+    layout?: SpriteAssetCandidate['layout'],
+    collection: 'sprites' | 'animations' = 'sprites'
   ): SpriteAssetCandidate {
+    const url =
+      collection === 'animations'
+        ? buildAnimationAssetUrl(scanned.source, scanned.file, scanned.mtimeMs, scanned.size)
+        : buildSpriteAssetUrl(scanned.source, scanned.file, scanned.mtimeMs, scanned.size);
     return {
       file: scanned.file,
       format: scanned.format,
       source: scanned.source,
       mtimeMs: scanned.mtimeMs,
-      url: buildSpriteAssetUrl(scanned.source, scanned.file, scanned.mtimeMs, scanned.size),
+      url,
       ...(layout ? { layout } : {})
+    };
+  }
+
+  resolveAllAnimations(animManifest = this.loadAnimationManifest()): {
+    animations: Record<string, ResolvedSpriteAsset>;
+    hasEmptyFiles: boolean;
+  } {
+    const customScan = this.scanSpritesDirectory(this.customAnimationsDir, 'custom');
+    const builtinScan = this.scanSpritesDirectory(this.builtinAnimationsDir, 'builtin');
+
+    const keys = new Set<string>([
+      ...(animManifest ? animManifest.animations.map((a) => a.name) : []),
+      ...customScan.byStem.keys(),
+      ...builtinScan.byStem.keys()
+    ]);
+
+    const animations: Record<string, ResolvedSpriteAsset> = {};
+
+    for (const key of keys) {
+      const meta = animManifest?.animations.find((a) => a.name === key);
+      const candidates: SpriteAssetCandidate[] = [];
+      const seen = new Set<string>();
+
+      const pushScanned = (scanned: ScannedFile | undefined) => {
+        if (!scanned) return;
+        const id = `${scanned.source}:${scanned.file}`;
+        if (seen.has(id)) return;
+        seen.add(id);
+        candidates.push(this.toCandidate(scanned, 'contain-height', 'animations'));
+      };
+
+      const customStemMap = customScan.byStem.get(key);
+      for (const fmt of SPRITE_FORMAT_PRIORITY) {
+        pushScanned(customStemMap?.get(fmt));
+      }
+      if (meta?.file) {
+        pushScanned(customScan.byFile.get(path.basename(meta.file)));
+      }
+
+      const builtinStemMap = builtinScan.byStem.get(key);
+      for (const fmt of SPRITE_FORMAT_PRIORITY) {
+        pushScanned(builtinStemMap?.get(fmt));
+      }
+      if (meta?.file) {
+        pushScanned(builtinScan.byFile.get(path.basename(meta.file)));
+      }
+
+      if (candidates.length > 0) {
+        animations[key] = {
+          key,
+          primary: candidates[0],
+          fallbacks: candidates.slice(1)
+        };
+      }
+    }
+
+    return {
+      animations,
+      hasEmptyFiles: customScan.hasEmptyFiles || builtinScan.hasEmptyFiles
     };
   }
 
@@ -427,6 +581,9 @@ export class AssetLoader {
     if (fs.existsSync(this.builtinSpritesDir)) {
       dirsToWatch.push(this.builtinSpritesDir);
     }
+    if (fs.existsSync(this.builtinAnimationsDir)) {
+      dirsToWatch.push(this.builtinAnimationsDir);
+    }
     if (this.customSpritesDir) {
       if (ensureCustomDir && !fs.existsSync(this.customSpritesDir)) {
         try {
@@ -439,6 +596,9 @@ export class AssetLoader {
         dirsToWatch.push(this.customSpritesDir);
       }
     }
+    if (this.customAnimationsDir && fs.existsSync(this.customAnimationsDir)) {
+      dirsToWatch.push(this.customAnimationsDir);
+    }
 
     let disposed = false;
     let revision = 1;
@@ -449,22 +609,31 @@ export class AssetLoader {
 
     const buildSignature = (
       manifest: SpriteManifest,
-      assets: Record<string, ResolvedSpriteAsset>
-    ): { manifestSig: string; assetSigs: Map<string, string> } => {
+      assets: Record<string, ResolvedSpriteAsset>,
+      animationManifest: AnimationManifest | null,
+      animations: Record<string, ResolvedSpriteAsset>
+    ): { manifestSig: string; animSig: string; assetSigs: Map<string, string> } => {
       const assetSigs = new Map<string, string>();
       for (const [key, item] of Object.entries(assets)) {
         const urls = [item.primary.url, ...item.fallbacks.map((f) => f.url)].join('|');
         assetSigs.set(key, urls);
       }
+      const animEntries = Object.entries(animations)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([k, v]) => `${k}=${[v.primary.url, ...v.fallbacks.map((f) => f.url)].join('|')}`)
+        .join(';');
       return {
         manifestSig: JSON.stringify(manifest),
+        animSig: `${JSON.stringify(animationManifest)}#${animEntries}`,
         assetSigs
       };
     };
 
     let lastManifest = this.loadManifest();
     let lastResolved = this.resolveAllSprites(lastManifest).assets;
-    let lastSig = buildSignature(lastManifest, lastResolved);
+    let lastAnimManifest = this.loadAnimationManifest();
+    let lastAnimations = this.resolveAllAnimations(lastAnimManifest).animations;
+    let lastSig = buildSignature(lastManifest, lastResolved, lastAnimManifest, lastAnimations);
 
     const flush = () => {
       debounceTimer = null;
@@ -490,10 +659,15 @@ export class AssetLoader {
         return;
       }
 
-      const { assets: nextAssets, hasEmptyFiles } = this.resolveAllSprites(nextManifest);
-      const nextSig = buildSignature(nextManifest, nextAssets);
+      const { assets: nextAssets, hasEmptyFiles: hasEmptySprites } = this.resolveAllSprites(nextManifest);
+      const nextAnimManifest = this.loadAnimationManifest();
+      const { animations: nextAnimations, hasEmptyFiles: hasEmptyAnims } =
+        this.resolveAllAnimations(nextAnimManifest);
+      const hasEmptyFiles = hasEmptySprites || hasEmptyAnims;
+      const nextSig = buildSignature(nextManifest, nextAssets, nextAnimManifest, nextAnimations);
 
-      const manifestChanged = nextSig.manifestSig !== lastSig.manifestSig;
+      const manifestChanged =
+        nextSig.manifestSig !== lastSig.manifestSig || nextSig.animSig !== lastSig.animSig;
       const changedKeys: string[] = [];
       const allKeys = new Set([...lastSig.assetSigs.keys(), ...nextSig.assetSigs.keys()]);
       for (const key of allKeys) {
@@ -506,6 +680,8 @@ export class AssetLoader {
         revision += 1;
         lastManifest = nextManifest;
         lastResolved = nextAssets;
+        lastAnimManifest = nextAnimManifest;
+        lastAnimations = nextAnimations;
         lastSig = nextSig;
 
         const reportedKeys = manifestChanged || forceFull
@@ -515,6 +691,8 @@ export class AssetLoader {
         onChange({
           manifest: nextManifest,
           assets: nextAssets,
+          animationManifest: nextAnimManifest,
+          animations: nextAnimations,
           ...(reportedKeys && reportedKeys.length > 0 ? { changedKeys: reportedKeys } : {}),
           revision
         });

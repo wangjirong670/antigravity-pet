@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { LOGICAL_CANVAS } from '@shared/constants';
 import {
   LEGACY_INSET_RECT,
+  clampPetWindowPosition,
   computeGroundedWindowY,
   computePetWindowMetrics,
   computeStageLayout,
+  getAnimationLogicalGroundY,
+  getContainHeightRect,
   getLogicalGroundY,
+  isPetWindowWithinSafeArea,
+  mapAnimationPointToLogical,
   mapManifestBoxToLogical,
   mapManifestPointToLogical,
   resolveAssetLayoutMode
@@ -77,5 +82,58 @@ describe('unified 1024x1280 logical canvas layout', () => {
       36
     );
     expect(groundedWithoutTaskbar).toBe(1080 - 380);
+  });
+
+  it('fits 720x938 animation canvas into 1024x1280 without distortion and aligns standing foot anchor', () => {
+    const rect = getContainHeightRect(720, 938);
+    expect(rect.top).toBe(0);
+    expect(rect.height).toBe(1);
+    expect(rect.width).toBeCloseTo((720 / 938) / (1024 / 1280), 6);
+    expect(rect.left).toBeCloseTo((1 - rect.width) / 2, 6);
+
+    const foot = mapAnimationPointToLogical(360, 868, { width: 720, height: 938 });
+    expect(foot.x).toBeCloseTo(512, 4);
+    expect(foot.y).toBeCloseTo((868 / 938) * 1280, 4);
+
+    const groundY = getAnimationLogicalGroundY({
+      canvas: { width: 720, height: 938 },
+      anchor: { centerX: 360, footYStand: 868, footYSit: 881 }
+    });
+    expect(groundY).toBeCloseTo((868 / 938) * 1280, 4);
+  });
+
+  it('allows free placement anywhere on primary or secondary displays while clamping off-screen overflow', () => {
+    const win = { width: 280, height: 360 };
+    const workArea = { x: 0, y: 0, width: 1920, height: 1032 };
+    const displayBounds = { x: 0, y: 0, width: 1920, height: 1080 };
+
+    // Upper-left, center, top-edge (with transparent headroom), and taskbar-hovering placements stay untouched
+    for (const pos of [
+      { x: 40, y: 20 },
+      { x: 820, y: 340 },
+      { x: 900, y: -30 },
+      { x: 1500, y: 740 }
+    ]) {
+      expect(isPetWindowWithinSafeArea(pos, win, workArea, displayBounds)).toBe(true);
+      expect(clampPetWindowPosition(pos, win, workArea, displayBounds)).toEqual(pos);
+    }
+
+    // Extreme off-screen drags are gently clamped so the character remains visible and draggable
+    expect(clampPetWindowPosition({ x: -500, y: -400 }, win, workArea, displayBounds)).toEqual({
+      x: -70,
+      y: -54
+    });
+    expect(clampPetWindowPosition({ x: 2500, y: 1500 }, win, workArea, displayBounds)).toEqual({
+      x: 1920 - 210,
+      y: 1080 - 270
+    });
+
+    // Secondary monitor with negative X coordinates works identically
+    const secWork = { x: -1920, y: 0, width: 1920, height: 1032 };
+    const secBounds = { x: -1920, y: 0, width: 1920, height: 1080 };
+    const secPos = { x: -1000, y: 220 };
+    expect(isPetWindowWithinSafeArea(secPos, win, secWork, secBounds)).toBe(true);
+    expect(clampPetWindowPosition(secPos, win, secWork, secBounds)).toEqual(secPos);
+    expect(isPetWindowWithinSafeArea(secPos, win, workArea, displayBounds)).toBe(false);
   });
 });

@@ -52,7 +52,6 @@ function sanitizeConfig(raw: unknown): AppConfig {
     port: Math.round(clampNumber(input.port, 1024, 65535, def.port)),
     sizePreset,
     scale: clampNumber(input.scale, 0.5, 2.5, def.scale),
-    gravityEnabled: typeof input.gravityEnabled === 'boolean' ? input.gravityEnabled : def.gravityEnabled,
     doNotDisturb: typeof input.doNotDisturb === 'boolean' ? input.doNotDisturb : def.doNotDisturb,
     streamSafeMode: typeof input.streamSafeMode === 'boolean' ? input.streamSafeMode : def.streamSafeMode,
     waitingMaybeTimeoutMs: Math.round(

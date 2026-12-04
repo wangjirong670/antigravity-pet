@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   AssetLoader,
   createSpriteAssetResponse,
+  parseAssetRequestUrl,
   parseSpriteAssetRequestUrl
 } from '@main/asset-loader';
 import type { PetAssetsUpdate, SpriteManifest } from '@shared/types';
@@ -183,5 +184,32 @@ describe('AssetLoader hot-reload & multi-format resolution', () => {
     } finally {
       dispose();
     }
+  });
+
+  it('loads all 19 builtin animations and resolves pet-asset://animations URLs safely', () => {
+    expect(
+      parseAssetRequestUrl('pet-asset://animations/builtin/01_idle__stand_loop.webp?v=1')
+    ).toEqual({
+      collection: 'animations',
+      source: 'builtin',
+      fileName: '01_idle__stand_loop.webp'
+    });
+    expect(parseAssetRequestUrl('pet-asset://animations/builtin/..%2Fbad.webp')).toBeNull();
+
+    const loader = new AssetLoader({
+      builtinCharacterDir: path.resolve(process.cwd(), 'character')
+    });
+    const animManifest = loader.loadAnimationManifest();
+    expect(animManifest).not.toBeNull();
+    expect(animManifest!.animations.length).toBe(19);
+    expect(animManifest!.canvas).toEqual({ width: 720, height: 938 });
+
+    const { animations, hasEmptyFiles } = loader.resolveAllAnimations(animManifest);
+    expect(hasEmptyFiles).toBe(false);
+    expect(Object.keys(animations).length).toBe(19);
+    expect(animations['01_idle__stand_loop'].primary.layout).toBe('contain-height');
+    expect(animations['01_idle__stand_loop'].primary.url).toMatch(
+      /^pet-asset:\/\/animations\/builtin\/01_idle__stand_loop\.webp\?v=\d+-\d+$/
+    );
   });
 });

@@ -2,6 +2,7 @@ import { app, ipcMain, shell } from 'electron';
 import {
   IPC_CHANNELS,
   type AppConfig,
+  type PetClipEventReport,
   type PetInitialState,
   type PetInteractionReport
 } from '@shared/types';
@@ -20,6 +21,7 @@ export interface IpcContext {
   setIgnoreMouse: (ignore: boolean) => void;
   moveWindow: (x: number, y: number, persist: boolean) => void;
   handleInteraction: (report: PetInteractionReport) => void;
+  handleClipEvent?: (report: PetClipEventReport) => void;
   onConfigChanged: (next: AppConfig, prev: AppConfig) => void;
   openSettingsWindow: () => void;
   openContextMenu: () => void;
@@ -50,6 +52,11 @@ export function registerIpcHandlers(ctx: IpcContext): void {
       return;
     }
     ctx.handleInteraction(report);
+  });
+
+  ipcMain.on(IPC_CHANNELS.PET_CLIP_EVENT, (_event, report: PetClipEventReport) => {
+    if (!report || !report.type || !report.clipId) return;
+    ctx.handleClipEvent?.(report);
   });
 
   ipcMain.handle(IPC_CHANNELS.CONFIG_GET, () => {

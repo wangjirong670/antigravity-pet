@@ -12,21 +12,24 @@ import {
 } from 'electron';
 import { DEFAULT_TIMINGS } from '@shared/constants';
 import {
+  clampPetWindowPosition,
   computeGroundedWindowY,
   computePetWindowMetrics,
+  isPetWindowWithinSafeArea,
   type PetWindowMetrics
 } from '@shared/layout';
 import {
   IPC_CHANNELS,
+  type AnimationId,
+  type AnimationManifest,
   type AppConfig,
   type BubbleMessage,
-  type ExprId,
   type HookEventPayload,
   type IdleActionId,
   type PersonaGroup,
+  type PetClipEventReport,
   type PetInteractionReport,
   type PetVisualSnapshot,
-  type PoseId,
   type SpriteManifest
 } from '@shared/types';
 import { LocalLineProvider } from '@providers/local-line-provider';
@@ -41,7 +44,7 @@ import {
 import {
   AssetLoader,
   createSpriteAssetResponse,
-  parseSpriteAssetRequestUrl
+  parseAssetRequestUrl
 } from './asset-loader';
 import { syncAutoLaunch } from './auto-launch';
 import { BubbleScheduler, type BubbleTrigger } from './bubble-scheduler';
@@ -82,36 +85,47 @@ if (!gotSingleInstanceLock) {
 
 interface DemoActionItem {
   label: string;
-  pose: PoseId;
-  expr: ExprId;
+  clipId?: AnimationId;
+  sequence?: AnimationId[];
   bubbleGroup: PersonaGroup;
   idleAction?: IdleActionId;
 }
 
 const DEMO_ACTION_GROUPS: Array<DemoActionItem | 'separator'> = [
-  { label: '站立微笑', pose: 'idle', expr: 'smile', bubbleGroup: 'greeting' },
-  { label: '鼓腮卖萌', pose: 'idle', expr: 'pout', bubbleGroup: 'poked_many' },
-  { label: '害羞比心', pose: 'heart', expr: 'shy', bubbleGroup: 'petted' },
-  { label: '得意叉腰', pose: 'smug', expr: 'smug', bubbleGroup: 'celebrate_big' },
-  { label: '欢呼庆祝', pose: 'celebrate', expr: 'closed_smile', bubbleGroup: 'celebrate' },
-  { label: '生气跺脚', pose: 'angry', expr: 'angry', bubbleGroup: 'angry' },
-  { label: '慌张报错', pose: 'error', expr: 'panic', bubbleGroup: 'error' },
-  { label: '被拎起', pose: 'dangle', expr: 'surprised', bubbleGroup: 'dragged' },
+  { label: '待机 · 站立微笑循环', clipId: '01_idle__stand_loop', bubbleGroup: 'idle' },
+  { label: '睡眠 · 揉眼入睡（末帧保持）', clipId: '04_sleep__01_enter_from_stand', bubbleGroup: 'sleep' },
+  { label: '醒来 · 起身伸懒腰', clipId: '04_sleep__02_exit_to_stand', bubbleGroup: 'wake' },
   'separator',
-  { label: '伸懒腰', pose: 'stretch', expr: 'closed', bubbleGroup: 'idle_action', idleAction: 'stretch' },
-  { label: '打哈欠', pose: 'yawn', expr: 'closed', bubbleGroup: 'idle_action', idleAction: 'yawn' },
-  { label: '玩尾巴', pose: 'tail', expr: 'smile', bubbleGroup: 'idle_action', idleAction: 'tail' },
-  { label: '抛接四角星', pose: 'star_toss', expr: 'smile', bubbleGroup: 'idle_action', idleAction: 'star_toss' },
-  { label: '坐着晃腿', pose: 'sit', expr: 'calm', bubbleGroup: 'idle_action', idleAction: 'sit' },
-  { label: '蜷缩睡觉', pose: 'sleep', expr: 'closed', bubbleGroup: 'sleep' },
-  { label: '睡醒揉眼', pose: 'wake', expr: 'smile', bubbleGroup: 'wake' },
+  {
+    label: '敲代码 · 完整链路（入场→循环→退场）',
+    sequence: [
+      '02_coding__01_enter_from_stand',
+      '02_coding__02_loop',
+      '02_coding__03_exit_to_stand'
+    ],
+    bubbleGroup: 'coding'
+  },
+  {
+    label: '看书 · 完整链路（入场→循环→退场）',
+    sequence: [
+      '03_reading__01_enter_from_stand',
+      '03_reading__02_loop',
+      '03_reading__03_exit_to_stand'
+    ],
+    bubbleGroup: 'reading'
+  },
   'separator',
-  { label: '认真思考', pose: 'thinking', expr: 'serious', bubbleGroup: 'thinking' },
-  { label: '敲代码', pose: 'coding', expr: 'serious', bubbleGroup: 'coding' },
-  { label: '跑命令', pose: 'running', expr: 'serious', bubbleGroup: 'running' },
-  { label: '翻书读代码', pose: 'reading', expr: 'serious', bubbleGroup: 'reading' },
-  { label: '放大镜搜索', pose: 'searching', expr: 'serious', bubbleGroup: 'searching' },
-  { label: '挥手催你回来', pose: 'waiting_user', expr: 'surprised', bubbleGroup: 'waiting_user' }
+  { label: '动作 · 放大镜查探', clipId: '05_action__inspect_magnifying_glass', bubbleGroup: 'searching' },
+  { label: '动作 · 托下巴思考', clipId: '05_action__think_pose', bubbleGroup: 'thinking' },
+  { label: '动作 · 惊喜指点发现', clipId: '05_action__discover_point', bubbleGroup: 'waiting_user' },
+  { label: '动作 · 掏平板看状态', clipId: '05_action__check_tablet', bubbleGroup: 'running' },
+  'separator',
+  { label: '情绪 · 友好招手微笑', clipId: '06_emote__wave_friendly', bubbleGroup: 'greeting' },
+  { label: '情绪 · 双臂欢呼轻跳', clipId: '06_emote__cheer_jump', bubbleGroup: 'celebrate' },
+  { label: '情绪 · 坏笑→偷笑→比心', clipId: '06_emote__tease_giggle_heart', bubbleGroup: 'idle_action' },
+  { label: '情绪 · 鼓腮嘟嘴→跺脚', clipId: '06_emote__angry_pout_stomp', bubbleGroup: 'angry' },
+  { label: '情绪 · 受惊捂脸→哭泣平复', clipId: '06_emote__cry_calm', bubbleGroup: 'error' },
+  { label: '情绪 · 热情呼唤→失落委屈', clipId: '06_emote__call_then_sad', bubbleGroup: 'waiting_user_maybe' }
 ];
 
 function createFallbackStarIcon(colorRgb: [number, number, number]) {
@@ -216,8 +230,12 @@ function createTrayIcon(badgeRgb: [number, number, number] | null): Electron.Nat
   return icon;
 }
 
-function computeWindowSize(config: AppConfig, manifest?: SpriteManifest): PetWindowMetrics {
-  return computePetWindowMetrics(config, manifest);
+function computeWindowSize(
+  config: AppConfig,
+  manifest?: SpriteManifest,
+  animManifest?: AnimationManifest | null
+): PetWindowMetrics {
+  return computePetWindowMetrics(config, manifest, animManifest);
 }
 
 let petWindow: BrowserWindow | null = null;
@@ -225,7 +243,6 @@ let settingsWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let eventServer: EventServer | null = null;
 let tickTimer: NodeJS.Timeout | null = null;
-let gravityTimer: NodeJS.Timeout | null = null;
 let fullscreenReleaseTimer: NodeJS.Timeout | null = null;
 let stopAssetWatcher: (() => void) | null = null;
 let nextIdleChatterAt = 0;
@@ -244,7 +261,7 @@ const FULLSCREEN_TRAY_TOOLTIP = 'Gemini娘 · 全屏应用运行中（已暂停�
 function enforcePetAlwaysOnTop(win: BrowserWindow | null): void {
   if (!win || win.isDestroyed() || !win.isVisible()) return;
   if (fullscreenPaused || manuallyHidden) return;
-  win.setAlwaysOnTop(true, 'screen-saver');
+  win.setAlwaysOnTop(true, 'screen-saver', 1);
   win.moveTop();
 }
 
@@ -299,97 +316,28 @@ function pushBubble(bubble: BubbleMessage | null): void {
   }
 }
 
-function snapWindowWithGravity(
-  win: BrowserWindow,
-  configStore: ConfigStore,
-  groundOffsetFromBottom = 0
-): void {
-  if (gravityTimer) {
-    clearInterval(gravityTimer);
-    gravityTimer = null;
-  }
-
-  const bounds = win.getBounds();
-  const display = screen.getDisplayMatching(bounds);
-  const workArea = display.workArea;
-  const targetX = Math.min(
-    Math.max(workArea.x, bounds.x),
-    workArea.x + workArea.width - bounds.width
-  );
-  const targetY = computeGroundedWindowY(workArea, display.bounds, bounds.height, groundOffsetFromBottom);
-
-  const startY = bounds.y;
-  const deltaY = targetY - startY;
-  if (Math.abs(deltaY) < 4) {
-    win.setPosition(targetX, targetY);
-    configStore.update({
-      displayPositions: { [String(display.id)]: { x: targetX, y: targetY } }
-    });
-    enforcePetAlwaysOnTop(win);
-    return;
-  }
-
-  const startTime = Date.now();
-  const durationMs = 340;
-
-  gravityTimer = setInterval(() => {
-    if (win.isDestroyed()) {
-      if (gravityTimer) clearInterval(gravityTimer);
-      gravityTimer = null;
-      return;
-    }
-    const elapsed = Date.now() - startTime;
-    const t = Math.min(1, elapsed / durationMs);
-    // Ease out with small bounce
-    const ease =
-      t < 0.75
-        ? (t / 0.75) * (t / 0.75)
-        : 1 - Math.sin(((t - 0.75) / 0.25) * Math.PI) * 0.08 * Math.sign(deltaY);
-    const curY = Math.round(startY + deltaY * Math.min(1, ease));
-    win.setPosition(targetX, curY);
-
-    if (t >= 1) {
-      if (gravityTimer) clearInterval(gravityTimer);
-      gravityTimer = null;
-      win.setPosition(targetX, targetY);
-      configStore.update({
-        displayPositions: { [String(display.id)]: { x: targetX, y: targetY } }
-      });
-      enforcePetAlwaysOnTop(win);
-    }
-  }, 16);
-}
-
 function resizePetWindow(
   win: BrowserWindow,
   width: number,
   height: number,
-  configStore: ConfigStore,
-  gravityEnabled: boolean,
-  groundOffsetFromBottom = 0
+  configStore: ConfigStore
 ): void {
-  if (gravityTimer) {
-    clearInterval(gravityTimer);
-    gravityTimer = null;
-  }
   const prev = win.getBounds();
   const display = screen.getDisplayMatching(prev);
-  const wa = display.workArea;
-  const nextX = Math.min(
-    Math.max(wa.x, Math.round(prev.x + (prev.width - width) / 2)),
-    wa.x + wa.width - width
-  );
-  const nextY = gravityEnabled
-    ? computeGroundedWindowY(wa, display.bounds, height, groundOffsetFromBottom)
-    : Math.min(Math.max(wa.y, Math.round(prev.y + prev.height - height)), display.bounds.y + display.bounds.height - height);
+  const rawPos = {
+    x: Math.round(prev.x + (prev.width - width) / 2),
+    y: Math.round(prev.y + (prev.height - height) / 2)
+  };
+  const nextPos = clampPetWindowPosition(rawPos, { width, height }, display.workArea, display.bounds);
 
   win.setResizable(true);
   win.setMinimumSize(1, 1);
-  win.setBounds({ x: nextX, y: nextY, width, height }, false);
+  win.setBounds({ x: nextPos.x, y: nextPos.y, width, height }, false);
   win.setResizable(false);
 
+  lastPetPosition = nextPos;
   configStore.update({
-    displayPositions: { [String(display.id)]: { x: nextX, y: nextY } }
+    displayPositions: { [String(display.id)]: nextPos }
   });
   enforcePetAlwaysOnTop(win);
 }
@@ -437,15 +385,7 @@ function getInitialWindowPosition(
   const primary = screen.getPrimaryDisplay();
   const saved = config.displayPositions[String(primary.id)];
   if (saved) {
-    const wa = primary.workArea;
-    if (
-      saved.x >= wa.x - 40 &&
-      saved.x <= wa.x + wa.width - 40 &&
-      saved.y >= wa.y - 40 &&
-      saved.y <= wa.y + wa.height - 40
-    ) {
-      return saved;
-    }
+    return clampPetWindowPosition(saved, { width, height }, primary.workArea, primary.bounds);
   }
   const wa = primary.workArea;
   return {
@@ -470,17 +410,22 @@ app.whenReady().then(async () => {
 
   let currentManifest = assetLoader.loadManifest();
   let currentAssets = assetLoader.resolveAllSprites(currentManifest).assets;
+  let currentAnimManifest = assetLoader.loadAnimationManifest();
+  let currentAnimations = assetLoader.resolveAllAnimations(currentAnimManifest).animations;
   let assetsRevision = 1;
   const persona = assetLoader.loadPersona();
   const initialConfig = configStore.get();
   syncAutoLaunch(initialConfig.autoLaunch);
 
   protocol.handle('pet-asset', (request) => {
-    const parsed = parseSpriteAssetRequestUrl(request.url);
+    const parsed = parseAssetRequestUrl(request.url);
     if (!parsed) {
       return new Response('Bad Request', { status: 400 });
     }
-    const resolved = assetLoader.resolveSpritePath(parsed.fileName, parsed.source);
+    const resolved =
+      parsed.collection === 'animations'
+        ? assetLoader.resolveAnimationPath(parsed.fileName, parsed.source)
+        : assetLoader.resolveSpritePath(parsed.fileName, parsed.source);
     if (!resolved || !fs.existsSync(resolved)) {
       return new Response('Not Found', { status: 404 });
     }
@@ -490,6 +435,12 @@ app.whenReady().then(async () => {
   stopAssetWatcher = assetLoader.watchSprites((update) => {
     currentManifest = update.manifest;
     currentAssets = update.assets;
+    if (update.animationManifest !== undefined) {
+      currentAnimManifest = update.animationManifest;
+    }
+    if (update.animations !== undefined) {
+      currentAnimations = update.animations;
+    }
     assetsRevision = update.revision;
     if (petWindow && !petWindow.isDestroyed()) {
       petWindow.webContents.send(IPC_CHANNELS.PET_ASSETS_UPDATE, update);
@@ -513,11 +464,15 @@ app.whenReady().then(async () => {
 
   const stateMachine = new PetStateMachine(Date.now(), {
     sleepAfterMs: initialConfig.sleepAfterMs,
-    onIdleAction: (action) => {
-      emitTrigger({ group: 'idle_action', action });
+    clipFallbackGraceMs: 2500,
+    onIdleClip: () => {
+      emitTrigger({ group: 'idle_action' });
     },
     onWake: () => {
       emitTrigger({ group: 'wake' });
+    },
+    onPokeSettled: (interaction) => {
+      emitTrigger({ group: interaction });
     }
   });
 
@@ -588,10 +543,18 @@ app.whenReady().then(async () => {
   const createPetWindow = (emitGreeting: boolean) => {
     if (petWindow && !petWindow.isDestroyed()) return;
     const cfg = configStore.get();
-    const winSize = computeWindowSize(cfg, currentManifest);
-    const startPos =
-      lastPetPosition ??
-      getInitialWindowPosition(cfg, winSize.width, winSize.height, winSize.groundOffsetFromBottom);
+    const winSize = computeWindowSize(cfg, currentManifest, currentAnimManifest);
+    const startPos = lastPetPosition
+      ? (() => {
+          const d = screen.getDisplayMatching({
+            x: lastPetPosition.x,
+            y: lastPetPosition.y,
+            width: winSize.width,
+            height: winSize.height
+          });
+          return clampPetWindowPosition(lastPetPosition, winSize, d.workArea, d.bounds);
+        })()
+      : getInitialWindowPosition(cfg, winSize.width, winSize.height, winSize.groundOffsetFromBottom);
 
     const win = new BrowserWindow({
       width: winSize.width,
@@ -657,10 +620,13 @@ app.whenReady().then(async () => {
         return;
       }
       enforcePetAlwaysOnTop(win);
-      pushVisual(withProcessStatus(stateMachine.getSnapshot()));
       if (emitGreeting) {
         hasEmittedGreeting = true;
+        const greetSnap = stateMachine.triggerGreeting(Date.now());
+        pushVisual(withProcessStatus(greetSnap));
         emitTrigger({ group: 'greeting', force: true });
+      } else {
+        pushVisual(withProcessStatus(stateMachine.getSnapshot()));
       }
     });
   };
@@ -690,24 +656,21 @@ app.whenReady().then(async () => {
     if (!petWindow || petWindow.isDestroyed()) return;
     const bounds = petWindow.getBounds();
     const displays = screen.getAllDisplays();
-    const isOnScreen = displays.some(({ workArea }) =>
-      bounds.x >= workArea.x &&
-      bounds.y >= workArea.y &&
-      bounds.x + bounds.width <= workArea.x + workArea.width &&
-      bounds.y + bounds.height <= workArea.y + workArea.height
+    const isVisibleOnAnyDisplay = displays.some(({ workArea, bounds: displayBounds }) =>
+      isPetWindowWithinSafeArea(bounds, bounds, workArea, displayBounds)
     );
-    if (isOnScreen) return;
+    if (isVisibleOnAnyDisplay) return;
 
-    if (gravityTimer) {
-      clearInterval(gravityTimer);
-      gravityTimer = null;
-    }
-    const primary = screen.getPrimaryDisplay();
-    const { workArea } = primary;
-    const x = Math.max(workArea.x, workArea.x + workArea.width - bounds.width);
-    const y = workArea.y + workArea.height - bounds.height;
-    petWindow.setPosition(x, y);
-    configStore.update({ displayPositions: { [String(primary.id)]: { x, y } } });
+    const targetDisplay = screen.getDisplayMatching(bounds) || screen.getPrimaryDisplay();
+    const clamped = clampPetWindowPosition(
+      bounds,
+      bounds,
+      targetDisplay.workArea,
+      targetDisplay.bounds
+    );
+    petWindow.setPosition(clamped.x, clamped.y);
+    lastPetPosition = clamped;
+    configStore.update({ displayPositions: { [String(targetDisplay.id)]: clamped } });
     enforcePetAlwaysOnTop(petWindow);
   };
 
@@ -750,7 +713,9 @@ app.whenReady().then(async () => {
         label: item.label,
         click: () => {
           if (fullscreenPaused) return;
-          const snap = stateMachine.setManualPose(item.pose, item.expr, item.label);
+          const snap = item.sequence
+            ? stateMachine.setManualSequence(item.sequence, item.label)
+            : stateMachine.setManualClip(item.clipId!, item.label);
           pushVisual(snap);
           emitTrigger({ group: item.bubbleGroup, action: item.idleAction, force: true });
         }
@@ -847,6 +812,8 @@ app.whenReady().then(async () => {
       visual: withProcessStatus(stateMachine.getSnapshot()),
       manifest: currentManifest,
       assets: currentAssets,
+      animationManifest: currentAnimManifest,
+      animations: currentAnimations,
       assetsRevision
     }),
     getEventServerStatus: () =>
@@ -865,13 +832,29 @@ app.whenReady().then(async () => {
       if (!petWindow || petWindow.isDestroyed()) return;
       const rx = Math.round(x);
       const ry = Math.round(y);
-      petWindow.setPosition(rx, ry);
-      if (persist) {
-        const display = screen.getDisplayMatching(petWindow.getBounds());
-        configStore.update({
-          displayPositions: { [String(display.id)]: { x: rx, y: ry } }
-        });
+      if (!persist) {
+        petWindow.setPosition(rx, ry);
+        return;
       }
+      const bounds = petWindow.getBounds();
+      const display = screen.getDisplayMatching({
+        x: rx,
+        y: ry,
+        width: bounds.width,
+        height: bounds.height
+      });
+      const clamped = clampPetWindowPosition(
+        { x: rx, y: ry },
+        bounds,
+        display.workArea,
+        display.bounds
+      );
+      petWindow.setPosition(clamped.x, clamped.y);
+      lastPetPosition = clamped;
+      configStore.update({
+        displayPositions: { [String(display.id)]: clamped }
+      });
+      enforcePetAlwaysOnTop(petWindow);
     },
     handleInteraction: async (report: PetInteractionReport) => {
       const now = report.now ?? Date.now();
@@ -890,11 +873,13 @@ app.whenReady().then(async () => {
         pushVisual(res.snapshot);
         if (res.interaction) {
           emitTrigger({ group: res.interaction }, now);
-        } else if (report.type === 'drag_end' && configStore.get().gravityEnabled && petWindow && !petWindow.isDestroyed()) {
-          const metrics = computeWindowSize(configStore.get(), currentManifest);
-          snapWindowWithGravity(petWindow, configStore, metrics.groundOffsetFromBottom);
         }
       }
+    },
+    handleClipEvent: (report: PetClipEventReport) => {
+      if (fullscreenPaused) return;
+      const snap = stateMachine.handleClipEvent({ ...report, now: report.now ?? Date.now() });
+      pushVisual(withProcessStatus(snap));
     },
     onConfigChanged: (next, prev) => {
       bubbleScheduler.updateSettings({
@@ -915,15 +900,8 @@ app.whenReady().then(async () => {
         }
       }
       if ((next.sizePreset !== prev.sizePreset || next.scale !== prev.scale) && petWindow && !petWindow.isDestroyed()) {
-        const nextSize = computeWindowSize(next, currentManifest);
-        resizePetWindow(
-          petWindow,
-          nextSize.width,
-          nextSize.height,
-          configStore,
-          next.gravityEnabled,
-          nextSize.groundOffsetFromBottom
-        );
+        const nextSize = computeWindowSize(next, currentManifest, currentAnimManifest);
+        resizePetWindow(petWindow, nextSize.width, nextSize.height, configStore);
       }
       tray?.setContextMenu(buildTrayMenu());
       if (petWindow && !petWindow.isDestroyed()) {
@@ -977,17 +955,17 @@ app.whenReady().then(async () => {
         emitTrigger({ group: 'idle' }, now);
       }
 
-      const key = `${snapshot.state}|${snapshot.pose}|${snapshot.expr}|${snapshot.interaction ?? ''}|${snapshot.idleAction ?? ''}|${snapshot.tooltipText}`;
+      const key = `${snapshot.state}|${snapshot.pose}|${snapshot.expr}|${snapshot.interaction ?? ''}|${snapshot.idleAction ?? ''}|${snapshot.clip?.clipId ?? ''}|${snapshot.clip?.instanceId ?? ''}|${snapshot.tooltipText}`;
       if (key !== lastVisualKey) {
         lastVisualKey = key;
         pushVisual(withProcessStatus(snapshot));
       }
 
       topmostGuardTick += 1;
-      if (topmostGuardTick % 2 === 0 && !manuallyHidden) {
+      if (topmostGuardTick % 10 === 0 && !manuallyHidden) {
         enforcePetAlwaysOnTop(petWindow);
       }
-    }, 1000);
+    }, 200);
   };
 
   startTickLoop();
@@ -996,10 +974,6 @@ app.whenReady().then(async () => {
     if (fullscreen) {
       if (fullscreenPaused) return;
       fullscreenPaused = true;
-      if (gravityTimer) {
-        clearInterval(gravityTimer);
-        gravityTimer = null;
-      }
       clearTrayBlink();
       stopTickLoop();
       processMonitor?.stop();
@@ -1065,7 +1039,6 @@ app.on('will-quit', () => {
   if (fullscreenReleaseTimer) clearTimeout(fullscreenReleaseTimer);
   fullscreenReleaseTimer = null;
   if (tickTimer) clearInterval(tickTimer);
-  if (gravityTimer) clearInterval(gravityTimer);
   if (eventServer) void eventServer.stop();
 });
 

@@ -11,7 +11,7 @@ export function parseFullscreenLine(line: string): boolean | null {
   return null;
 }
 
-function buildWindowsMonitorScript(excludePid: number): string {
+export function buildWindowsMonitorScript(excludePid: number): string {
   return `
 $code = @'
 using System;
@@ -30,12 +30,13 @@ public static class AntigravityFullscreenProbe {
     public uint dwFlags;
   }
 
-  public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
-
+  [DllImport("user32.dll", SetLastError = true)] private static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+  [DllImport("shcore.dll")] private static extern int SetProcessDpiAwareness(int awareness);
+  [DllImport("user32.dll")] private static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
@@ -48,16 +49,36 @@ public static class AntigravityFullscreenProbe {
   [DllImport("psapi.dll")] public static extern bool EmptyWorkingSet(IntPtr hProcess);
   [DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();
 
+  public static void EnableDpiAwareness() {
+    try {
+      // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4
+      if (SetProcessDpiAwarenessContext(new IntPtr(-4))) return;
+    } catch { }
+    try {
+      // PROCESS_PER_MONITOR_DPI_AWARE = 2
+      if (SetProcessDpiAwareness(2) == 0) return;
+    } catch { }
+    try {
+      SetProcessDPIAware();
+    } catch { }
+  }
+
   private static bool IsShellWindow(string cls) {
     return cls == "Progman" ||
            cls == "WorkerW" ||
            cls == "Shell_TrayWnd" ||
            cls == "Shell_SecondaryTrayWnd" ||
-           cls == "Windows.UI.Core.CoreWindow";
+           cls == "Windows.UI.Core.CoreWindow" ||
+           cls == "EdgeUiInputTopWndClass" ||
+           cls == "Shell_InputSwitchTopLevelWindow" ||
+           cls == "MultitaskingViewFrame" ||
+           cls == "ForegroundStaging" ||
+           cls == "XamlExplorerHostIslandWindow" ||
+           cls == "TaskListThumbnailWnd" ||
+           cls == "ApplicationManager_DesktopShellWindow";
   }
 
-  private static bool IsWindowFullscreen(IntPtr hwnd, uint excludePid, bool requireTopOrUnobscured, out IntPtr monitorHandle) {
-    monitorHandle = IntPtr.Zero;
+  private static bool IsWindowFullscreen(IntPtr hwnd, uint excludePid) {
     if (hwnd == IntPtr.Zero || !IsWindowVisible(hwnd) || IsIconic(hwnd)) return false;
 
     uint pid;
@@ -73,10 +94,7 @@ public static class AntigravityFullscreenProbe {
     const int WS_EX_TOOLWINDOW = 0x00000080;
     const int WS_EX_TRANSPARENT = 0x00000020;
     const int WS_EX_NOACTIVATE = 0x08000000;
-    if (requireTopOrUnobscured && (exStyle & (WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE)) != 0) {
-      return false;
-    }
-    if ((exStyle & (WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT)) != 0) {
+    if ((exStyle & (WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE)) != 0) {
       return false;
     }
 
@@ -84,7 +102,7 @@ public static class AntigravityFullscreenProbe {
     GetClassName(hwnd, cls, cls.Capacity);
     if (IsShellWindow(cls.ToString())) return false;
 
-    monitorHandle = MonitorFromWindow(hwnd, 2 /* MONITOR_DEFAULTTONEAREST */);
+    IntPtr monitorHandle = MonitorFromWindow(hwnd, 2 /* MONITOR_DEFAULTTONEAREST */);
     if (monitorHandle == IntPtr.Zero) return false;
 
     var mi = new MONITORINFO();
@@ -102,16 +120,22 @@ public static class AntigravityFullscreenProbe {
                          rect.Bottom >= mi.rcMonitor.Bottom - 1;
     if (!coversMonitor) return false;
 
-    bool taskbarAutoHidden = mi.rcWork.Left == mi.rcMonitor.Left &&
-                             mi.rcWork.Top == mi.rcMonitor.Top &&
-                             mi.rcWork.Right == mi.rcMonitor.Right &&
-                             mi.rcWork.Bottom == mi.rcMonitor.Bottom;
+    // Taskbar auto-hide on Windows often leaves a 1-2px trigger strip in rcWork.
+    bool taskbarAutoHidden = Math.Abs(mi.rcWork.Left - mi.rcMonitor.Left) <= 4 &&
+                             Math.Abs(mi.rcWork.Top - mi.rcMonitor.Top) <= 4 &&
+                             Math.Abs(mi.rcWork.Right - mi.rcMonitor.Right) <= 4 &&
+                             Math.Abs(mi.rcWork.Bottom - mi.rcMonitor.Bottom) <= 4;
     if (taskbarAutoHidden) {
       int style = GetWindowLong(hwnd, -16 /* GWL_STYLE */);
       const int WS_CAPTION = 0x00C00000;
       const int WS_THICKFRAME = 0x00040000;
+      const int WS_SYSMENU = 0x00080000;
       const int WS_MAXIMIZE = 0x01000000;
-      if ((style & WS_CAPTION) == WS_CAPTION && (style & WS_THICKFRAME) != 0 && (style & WS_MAXIMIZE) != 0) {
+      bool isMaximized = IsZoomed(hwnd) || (style & WS_MAXIMIZE) != 0;
+      bool hasWindowChrome = (style & WS_THICKFRAME) != 0 ||
+                             (style & WS_CAPTION) == WS_CAPTION ||
+                             (style & WS_SYSMENU) != 0;
+      if (isMaximized && hasWindowChrome) {
         return false;
       }
     }
@@ -127,30 +151,11 @@ public static class AntigravityFullscreenProbe {
     }
 
     IntPtr fg = GetForegroundWindow();
-    IntPtr fgMonitor = IntPtr.Zero;
-    if (fg != IntPtr.Zero) {
-      IntPtr outMon;
-      if (IsWindowFullscreen(fg, excludePid, false, out outMon)) {
-        return true;
-      }
-      fgMonitor = MonitorFromWindow(fg, 2);
+    if (fg != IntPtr.Zero && IsWindowFullscreen(fg, excludePid)) {
+      return true;
     }
 
-    bool otherMonitorFullscreen = false;
-    EnumWindows((hwnd, lp) => {
-      if (hwnd == fg) return true;
-      IntPtr winMon;
-      if (IsWindowFullscreen(hwnd, excludePid, true, out winMon)) {
-        // Only treat secondary-monitor fullscreen windows as fullscreen when foreground is on a different monitor
-        if (fgMonitor == IntPtr.Zero || winMon != fgMonitor) {
-          otherMonitorFullscreen = true;
-          return false;
-        }
-      }
-      return true;
-    }, IntPtr.Zero);
-
-    return otherMonitorFullscreen;
+    return false;
   }
 
   public static void TrimMemory() {
@@ -162,6 +167,7 @@ public static class AntigravityFullscreenProbe {
 }
 '@
 Add-Type -TypeDefinition $code
+[AntigravityFullscreenProbe]::EnableDpiAwareness()
 [AntigravityFullscreenProbe]::TrimMemory()
 $last = $null
 while ($true) {

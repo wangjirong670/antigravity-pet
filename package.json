@@ -20,7 +20,10 @@
     "probe:analyze": "node tools/probe/analyze.mjs",
     "probe:replay": "node tools/probe/replay.mjs --demo",
     "hooks:install": "node hooks/install.mjs --install --pretool-decision allow",
-    "hooks:uninstall": "node hooks/install.mjs --uninstall"
+    "hooks:uninstall": "node hooks/install.mjs --uninstall",
+    "assets:import": "python tools/import_animations.py",
+    "assets:import:half": "python tools/import_animations.py --scale 0.5 --fps 24",
+    "assets:import:lite": "python tools/import_animations.py --scale 0.5 --fps 12"
   },
   "dependencies": {
     "vue": "^3.5.13"

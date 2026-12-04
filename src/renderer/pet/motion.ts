@@ -104,7 +104,12 @@ export class PetMotionController {
     if (this.hops.length === 1) this.hopClock = 0;
   }
 
-  update(dtSec: number, snapshot: PetVisualSnapshot, dragVelocityX: number): MotionTransform {
+  update(
+    dtSec: number,
+    snapshot: PetVisualSnapshot,
+    dragVelocityX: number,
+    animatedClipActive = false
+  ): MotionTransform {
     const dt = clamp(dtSec, 0, 0.05);
     this.time += dt;
 
@@ -114,7 +119,7 @@ export class PetMotionController {
 
     if (!this.initialized) {
       this.initialized = true;
-    } else {
+    } else if (!animatedClipActive) {
       if (pose !== this.prevPose || expr !== this.prevExpr) {
         // Pop-in: tiny squash impulse, underdamped settle in ~180ms
         this.scaleYSpring.impulse(-2.0);
@@ -154,8 +159,8 @@ export class PetMotionController {
     this.prevState = state;
     this.prevInteraction = interaction;
 
-    // Reminder hop for waiting_user (once per 1.8s, not while interacting)
-    if (state === 'waiting_user' && !interaction) {
+    // Reminder hop for waiting_user (legacy static sprites only)
+    if (!animatedClipActive && state === 'waiting_user' && !interaction) {
       this.waitingHopTimer -= dt;
       if (this.waitingHopTimer <= 0) {
         this.queueHop(0, 6 + Math.random() * 2, 0.34);
@@ -199,18 +204,22 @@ export class PetMotionController {
       if (this.tiltTimer > 0) {
         this.tiltTimer -= dt;
         this.rotSpring.target = this.tiltTarget;
-      } else if (state === 'waiting_user_maybe' && !interaction) {
+      } else if (!animatedClipActive && state === 'waiting_user_maybe' && !interaction) {
         this.rotSpring.target = Math.sin(this.time * 1.3) * 2.6 * DEG;
       } else {
         this.rotSpring.target = 0;
       }
     }
 
-    // Breathing & micro-float (suppressed while dragged)
+    // Breathing & micro-float (suppressed on active 24fps animated clips; keep gentle sleep breathing)
     let breathDev = 0;
     let floatY = 0;
     if (!isDragged) {
-      if (state === 'sleep') {
+      if (animatedClipActive) {
+        if (state === 'sleep') {
+          breathDev = Math.sin(this.time * 1.1) * 0.008;
+        }
+      } else if (state === 'sleep') {
         breathDev = Math.sin(this.time * 1.2) * 0.012;
       } else if (state === 'error') {
         breathDev = Math.sin(this.time * 4.6) * 0.006;

@@ -5,6 +5,7 @@ import {
   type BubbleMessage,
   type HooksStatusInfo,
   type PetAssetsUpdate,
+  type PetClipEventReport,
   type PetInitialState,
   type PetInteractionReport,
   type PetVisualSnapshot
@@ -18,6 +19,8 @@ const petApi = {
     ipcRenderer.send(IPC_CHANNELS.PET_MOVE_WINDOW, { x, y, persist }),
   reportInteraction: (report: PetInteractionReport): void =>
     ipcRenderer.send(IPC_CHANNELS.PET_INTERACTION, report),
+  reportClipEvent: (report: PetClipEventReport): void =>
+    ipcRenderer.send(IPC_CHANNELS.PET_CLIP_EVENT, report),
   onVisualUpdate: (cb: (snapshot: PetVisualSnapshot) => void): (() => void) => {
     const listener = (_event: unknown, data: PetVisualSnapshot) => cb(data);
     ipcRenderer.on(IPC_CHANNELS.PET_VISUAL_UPDATE, listener);

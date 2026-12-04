@@ -1,0 +1,804 @@
+{
+  "schema_version": "1.0",
+  "preset": {
+    "scale": 1.0,
+    "fps": 24,
+    "clean_holes": true,
+    "color_match": true,
+    "chain_align": true,
+    "mode": "clean-reencode"
+  },
+  "canvas": {
+    "width": 720,
+    "height": 938
+  },
+  "anchor": {
+    "centerX": 360.0,
+    "footYStand": 868.0,
+    "footYSit": 881.0
+  },
+  "chains": {
+    "coding_cycle": [
+      "02_coding__01_enter_from_stand",
+      "02_coding__02_loop",
+      "02_coding__03_exit_to_stand"
+    ],
+    "reading_cycle": [
+      "03_reading__01_enter_from_stand",
+      "03_reading__02_loop",
+      "03_reading__03_exit_to_stand"
+    ],
+    "sleep_cycle": [
+      "04_sleep__01_enter_from_stand",
+      "04_sleep__02_exit_to_stand"
+    ]
+  },
+  "animations": [
+    {
+      "name": "01_idle__stand_loop",
+      "file": "01_idle__stand_loop.webp",
+      "group": "idle",
+      "chain": "core_idle",
+      "chain_order": 1,
+      "role": "loop",
+      "loop": true,
+      "hold_last_frame": false,
+      "prev_states": [
+        "any_stand_end"
+      ],
+      "next_states": [
+        "02_coding__01_enter_from_stand",
+        "03_reading__01_enter_from_stand",
+        "04_sleep__01_enter_from_stand",
+        "05_action__*",
+        "06_emote__*"
+      ],
+      "desc": "站立待机循环：微笑睁眼→平静微晃→闭眼轻摇头→睁眼微笑",
+      "fps": 24,
+      "frames": 95,
+      "duration_sec": 3.96,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 113,
+        "y": 141,
+        "width": 494,
+        "height": 727
+      },
+      "headBox": {
+        "x": 186,
+        "y": 141,
+        "width": 349,
+        "height": 305
+      },
+      "size_kb": 8186.9
+    },
+    {
+      "name": "02_coding__01_enter_from_stand",
+      "file": "02_coding__01_enter_from_stand.webp",
+      "group": "work_coding",
+      "chain": "coding_cycle",
+      "chain_order": 1,
+      "role": "enter_transition",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "02_coding__02_loop"
+      ],
+      "desc": "敲电脑入场：站立轻跳经紫白烟雾+四芒星变为坐椅使用笔记本",
+      "fps": 24,
+      "frames": 96,
+      "duration_sec": 4.0,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 113,
+        "y": 141,
+        "width": 494,
+        "height": 727
+      },
+      "headBox": {
+        "x": 186,
+        "y": 141,
+        "width": 349,
+        "height": 305
+      },
+      "size_kb": 7353.4
+    },
+    {
+      "name": "02_coding__02_loop",
+      "file": "02_coding__02_loop.webp",
+      "group": "work_coding",
+      "chain": "coding_cycle",
+      "chain_order": 2,
+      "role": "loop",
+      "loop": true,
+      "hold_last_frame": false,
+      "prev_states": [
+        "02_coding__01_enter_from_stand"
+      ],
+      "next_states": [
+        "02_coding__02_loop",
+        "02_coding__03_exit_to_stand"
+      ],
+      "desc": "敲电脑待机循环：坐小圆凳敲击笔记本，双脚轻晃与专注眨眼",
+      "fps": 24,
+      "frames": 74,
+      "duration_sec": 3.08,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 124,
+        "y": 186,
+        "width": 473,
+        "height": 695
+      },
+      "headBox": {
+        "x": 193,
+        "y": 186,
+        "width": 334,
+        "height": 292
+      },
+      "size_kb": 5572.7
+    },
+    {
+      "name": "02_coding__03_exit_to_stand",
+      "file": "02_coding__03_exit_to_stand.webp",
+      "group": "work_coding",
+      "chain": "coding_cycle",
+      "chain_order": 3,
+      "role": "exit_transition",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "02_coding__02_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "敲电脑退场：坐椅抱笔记本经紫白烟雾+四芒星变回站立微笑",
+      "fps": 24,
+      "frames": 96,
+      "duration_sec": 4.0,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 124,
+        "y": 186,
+        "width": 473,
+        "height": 695
+      },
+      "headBox": {
+        "x": 193,
+        "y": 186,
+        "width": 334,
+        "height": 292
+      },
+      "size_kb": 7156.0
+    },
+    {
+      "name": "03_reading__01_enter_from_stand",
+      "file": "03_reading__01_enter_from_stand.webp",
+      "group": "work_reading",
+      "chain": "reading_cycle",
+      "chain_order": 1,
+      "role": "enter_transition",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "03_reading__02_loop"
+      ],
+      "desc": "看书入场：站立轻跳经紫白烟雾+四芒星变为坐椅捧精装书阅读",
+      "fps": 24,
+      "frames": 96,
+      "duration_sec": 4.0,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 113,
+        "y": 142,
+        "width": 494,
+        "height": 726
+      },
+      "headBox": {
+        "x": 186,
+        "y": 142,
+        "width": 348,
+        "height": 305
+      },
+      "size_kb": 7986.0
+    },
+    {
+      "name": "03_reading__02_loop",
+      "file": "03_reading__02_loop.webp",
+      "group": "work_reading",
+      "chain": "reading_cycle",
+      "chain_order": 2,
+      "role": "loop",
+      "loop": true,
+      "hold_last_frame": false,
+      "prev_states": [
+        "03_reading__01_enter_from_stand"
+      ],
+      "next_states": [
+        "03_reading__02_loop",
+        "03_reading__03_exit_to_stand"
+      ],
+      "desc": "看书待机循环：坐小圆凳捧书专注阅读，双脚轻晃与翻页",
+      "fps": 24,
+      "frames": 96,
+      "duration_sec": 4.0,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 124,
+        "y": 186,
+        "width": 473,
+        "height": 695
+      },
+      "headBox": {
+        "x": 193,
+        "y": 186,
+        "width": 334,
+        "height": 292
+      },
+      "size_kb": 8114.3
+    },
+    {
+      "name": "03_reading__03_exit_to_stand",
+      "file": "03_reading__03_exit_to_stand.webp",
+      "group": "work_reading",
+      "chain": "reading_cycle",
+      "chain_order": 3,
+      "role": "exit_transition",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "03_reading__02_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "看书退场：坐椅捧书经紫白烟雾+四芒星变回站立微笑",
+      "fps": 24,
+      "frames": 96,
+      "duration_sec": 4.0,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 124,
+        "y": 185,
+        "width": 473,
+        "height": 695
+      },
+      "headBox": {
+        "x": 193,
+        "y": 185,
+        "width": 334,
+        "height": 292
+      },
+      "size_kb": 8078.3
+    },
+    {
+      "name": "04_sleep__01_enter_from_stand",
+      "file": "04_sleep__01_enter_from_stand.webp",
+      "group": "sleep",
+      "chain": "sleep_cycle",
+      "chain_order": 1,
+      "role": "enter_transition",
+      "loop": false,
+      "hold_last_frame": true,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "04_sleep__02_exit_to_stand"
+      ],
+      "desc": "入睡过渡：站立犯困揉眼打哈欠→蹲下抱腿闭眼入睡（末帧可静帧保持睡眠状态）",
+      "fps": 24,
+      "frames": 144,
+      "duration_sec": 6.0,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 113,
+        "y": 142,
+        "width": 494,
+        "height": 726
+      },
+      "headBox": {
+        "x": 186,
+        "y": 142,
+        "width": 348,
+        "height": 305
+      },
+      "size_kb": 10826.0
+    },
+    {
+      "name": "04_sleep__02_exit_to_stand",
+      "file": "04_sleep__02_exit_to_stand.webp",
+      "group": "sleep",
+      "chain": "sleep_cycle",
+      "chain_order": 2,
+      "role": "exit_transition",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "04_sleep__01_enter_from_stand"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "醒来过渡：从蹲睡醒来睁眼站起、双臂高举伸懒腰打哈欠后恢复站立",
+      "fps": 24,
+      "frames": 144,
+      "duration_sec": 6.0,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 197,
+        "y": 208,
+        "width": 326,
+        "height": 479
+      },
+      "headBox": {
+        "x": 245,
+        "y": 208,
+        "width": 230,
+        "height": 201
+      },
+      "size_kb": 11183.4
+    },
+    {
+      "name": "05_action__inspect_magnifying_glass",
+      "file": "05_action__inspect_magnifying_glass.webp",
+      "group": "action",
+      "chain": null,
+      "chain_order": null,
+      "role": "oneshot_stand",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "放大镜查探：右手拿出圆形放大镜凑近查看并眨眼后收回",
+      "fps": 24,
+      "frames": 96,
+      "duration_sec": 4.0,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 113,
+        "y": 142,
+        "width": 494,
+        "height": 726
+      },
+      "headBox": {
+        "x": 186,
+        "y": 142,
+        "width": 348,
+        "height": 305
+      },
+      "size_kb": 8657.7
+    },
+    {
+      "name": "05_action__think_pose",
+      "file": "05_action__think_pose.webp",
+      "group": "action",
+      "chain": null,
+      "chain_order": null,
+      "role": "oneshot_stand",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "托下巴思考：左手托肘右手托下巴思考、闭眼睁眼微向上看后恢复站立",
+      "fps": 24,
+      "frames": 96,
+      "duration_sec": 4.0,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 113,
+        "y": 142,
+        "width": 494,
+        "height": 726
+      },
+      "headBox": {
+        "x": 186,
+        "y": 142,
+        "width": 348,
+        "height": 305
+      },
+      "size_kb": 8296.9
+    },
+    {
+      "name": "05_action__discover_point",
+      "file": "05_action__discover_point.webp",
+      "group": "action",
+      "chain": null,
+      "chain_order": null,
+      "role": "oneshot_stand",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "惊喜发现：睁大眼睛单手向前指点、另一手捂嘴惊讶后恢复站立",
+      "fps": 24,
+      "frames": 96,
+      "duration_sec": 4.0,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 113,
+        "y": 142,
+        "width": 494,
+        "height": 726
+      },
+      "headBox": {
+        "x": 186,
+        "y": 142,
+        "width": 348,
+        "height": 305
+      },
+      "size_kb": 8597.9
+    },
+    {
+      "name": "05_action__check_tablet",
+      "file": "05_action__check_tablet.webp",
+      "group": "action",
+      "chain": null,
+      "chain_order": null,
+      "role": "oneshot_stand",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "检查平板：微侧身单手从身后掏出平板专注查看状态并眨眼后放回",
+      "fps": 24,
+      "frames": 144,
+      "duration_sec": 6.0,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 113,
+        "y": 142,
+        "width": 494,
+        "height": 726
+      },
+      "headBox": {
+        "x": 186,
+        "y": 142,
+        "width": 348,
+        "height": 305
+      },
+      "size_kb": 12147.2
+    },
+    {
+      "name": "06_emote__wave_friendly",
+      "file": "06_emote__wave_friendly.webp",
+      "group": "emote",
+      "chain": null,
+      "chain_order": null,
+      "role": "oneshot_stand",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "友好招手：抬单手到头旁友好招手微笑并自然眨眼后放下",
+      "fps": 24,
+      "frames": 96,
+      "duration_sec": 4.0,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 113,
+        "y": 142,
+        "width": 494,
+        "height": 726
+      },
+      "headBox": {
+        "x": 186,
+        "y": 142,
+        "width": 348,
+        "height": 305
+      },
+      "size_kb": 8628.6
+    },
+    {
+      "name": "06_emote__cheer_jump",
+      "file": "06_emote__cheer_jump.webp",
+      "group": "emote",
+      "chain": null,
+      "chain_order": null,
+      "role": "oneshot_stand",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "欢呼轻跳：双臂高举欢呼直腿轻跳，平稳落回同一地面线恢复站立",
+      "fps": 24,
+      "frames": 96,
+      "duration_sec": 4.0,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 113,
+        "y": 142,
+        "width": 494,
+        "height": 726
+      },
+      "headBox": {
+        "x": 186,
+        "y": 142,
+        "width": 348,
+        "height": 305
+      },
+      "size_kb": 8303.8
+    },
+    {
+      "name": "06_emote__tease_giggle_heart",
+      "file": "06_emote__tease_giggle_heart.webp",
+      "group": "emote",
+      "chain": null,
+      "chain_order": null,
+      "role": "oneshot_stand_merged",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "合并情绪微剧场：叉腰坏笑→脸红捂嘴偷笑→深脸红比指心回站立",
+      "fps": 24,
+      "frames": 144,
+      "duration_sec": 6.0,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 113,
+        "y": 142,
+        "width": 494,
+        "height": 726
+      },
+      "headBox": {
+        "x": 186,
+        "y": 142,
+        "width": 348,
+        "height": 305
+      },
+      "size_kb": 12390.1
+    },
+    {
+      "name": "06_emote__angry_pout_stomp",
+      "file": "06_emote__angry_pout_stomp.webp",
+      "group": "emote",
+      "chain": null,
+      "chain_order": null,
+      "role": "oneshot_stand_merged",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "合并情绪微剧场：抬臂鼓腮生气嘟嘴→放手气鼓鼓跺脚→平复回站立",
+      "fps": 24,
+      "frames": 144,
+      "duration_sec": 6.0,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 113,
+        "y": 142,
+        "width": 494,
+        "height": 726
+      },
+      "headBox": {
+        "x": 186,
+        "y": 142,
+        "width": 348,
+        "height": 305
+      },
+      "size_kb": 12462.5
+    },
+    {
+      "name": "06_emote__cry_calm",
+      "file": "06_emote__cry_calm.webp",
+      "group": "emote",
+      "chain": null,
+      "chain_order": null,
+      "role": "oneshot_stand_merged",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "合并情绪微剧场：受惊双手捂脸→哭泣揉眼擦泪→平复恢复站立",
+      "fps": 24,
+      "frames": 144,
+      "duration_sec": 6.0,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 113,
+        "y": 142,
+        "width": 494,
+        "height": 726
+      },
+      "headBox": {
+        "x": 186,
+        "y": 142,
+        "width": 348,
+        "height": 305
+      },
+      "size_kb": 13273.5
+    },
+    {
+      "name": "06_emote__call_then_sad",
+      "file": "06_emote__call_then_sad.webp",
+      "group": "emote",
+      "chain": null,
+      "chain_order": null,
+      "role": "oneshot_stand_merged",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "合并情绪微剧场：热情向前招手呼唤→垂手垂眼失落委屈→恢复站立",
+      "fps": 24,
+      "frames": 144,
+      "duration_sec": 6.0,
+      "canvas_size": [
+        720,
+        938
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 868.0,
+      "anchor_foot_y_sit": 881.0,
+      "bbox": {
+        "x": 113,
+        "y": 142,
+        "width": 494,
+        "height": 726
+      },
+      "headBox": {
+        "x": 186,
+        "y": 142,
+        "width": 348,
+        "height": 305
+      },
+      "size_kb": 12426.2
+    }
+  ]
+}

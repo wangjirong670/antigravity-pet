@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { FullscreenMonitor, parseFullscreenLine } from '@main/fullscreen-monitor';
+import {
+  FullscreenMonitor,
+  buildWindowsMonitorScript,
+  parseFullscreenLine
+} from '@main/fullscreen-monitor';
 
 describe('fullscreen-monitor', () => {
   it('parses probe stdout lines strictly', () => {
@@ -16,5 +20,14 @@ describe('fullscreen-monitor', () => {
     expect(monitor.isFullscreen()).toBe(false);
     monitor.stop();
     expect(monitor.isFullscreen()).toBe(false);
+  });
+
+  it('enables Per-Monitor DPI awareness and excludes maximized windows on Windows', () => {
+    const script = buildWindowsMonitorScript(12345);
+    expect(script).toContain('SetProcessDpiAwarenessContext');
+    expect(script).toContain('EnableDpiAwareness');
+    expect(script).toContain('IsZoomed');
+    expect(script).toContain('IsAnyAppFullscreen(12345)');
+    expect(script).not.toContain('EnumWindows');
   });
 });

@@ -18,6 +18,43 @@ export type InteractionState = 'dragged' | 'petted' | 'poked' | 'poked_many' | '
 
 export type IdleActionId = 'stretch' | 'yawn' | 'tail' | 'star_toss' | 'sit';
 
+export type AnimationId =
+  | '01_idle__stand_loop'
+  | '02_coding__01_enter_from_stand'
+  | '02_coding__02_loop'
+  | '02_coding__03_exit_to_stand'
+  | '03_reading__01_enter_from_stand'
+  | '03_reading__02_loop'
+  | '03_reading__03_exit_to_stand'
+  | '04_sleep__01_enter_from_stand'
+  | '04_sleep__02_exit_to_stand'
+  | '05_action__inspect_magnifying_glass'
+  | '05_action__think_pose'
+  | '05_action__discover_point'
+  | '05_action__check_tablet'
+  | '06_emote__wave_friendly'
+  | '06_emote__cheer_jump'
+  | '06_emote__tease_giggle_heart'
+  | '06_emote__angry_pout_stomp'
+  | '06_emote__cry_calm'
+  | '06_emote__call_then_sad';
+
+export interface ActiveClipDirective {
+  clipId: AnimationId;
+  instanceId: number;
+  loop: boolean;
+  holdLastFrame: boolean;
+  transition: 'cut' | 'crossfade';
+}
+
+export interface PetClipEventReport {
+  type: 'ended' | 'loop_boundary';
+  clipId: AnimationId;
+  instanceId: number;
+  progress?: number;
+  now?: number;
+}
+
 export type PoseId =
   | 'idle'
   | 'wake'
@@ -128,6 +165,7 @@ export interface PetVisualSnapshot {
   expr: ExprId;
   interaction?: InteractionState;
   idleAction?: IdleActionId;
+  clip?: ActiveClipDirective;
   isConnected: boolean;
   activeSessionCount: number;
   tooltipText: string;
@@ -158,7 +196,51 @@ export interface SpritePoseMeta {
 
 export type SpriteAssetFormat = 'webm' | 'webp' | 'png';
 export type SpriteAssetSource = 'custom' | 'builtin';
-export type SpriteLayoutMode = 'full' | 'legacy-inset';
+export type SpriteLayoutMode = 'full' | 'legacy-inset' | 'contain-height';
+
+export interface AnimationClipMeta {
+  name: AnimationId;
+  file: string;
+  group: string;
+  chain: string | null;
+  chain_order: number | null;
+  role: string;
+  loop: boolean;
+  hold_last_frame?: boolean;
+  prev_states: string[];
+  next_states: string[];
+  desc: string;
+  fps: number;
+  frames: number;
+  duration_sec: number;
+  canvas_size: [number, number];
+  anchor_center_x: number;
+  anchor_foot_y_stand: number;
+  anchor_foot_y_sit: number;
+  bbox?: SpriteBox;
+  headBox?: SpriteBox;
+  size_kb?: number;
+}
+
+export interface AnimationManifest {
+  schema_version: string;
+  preset?: {
+    scale: number;
+    fps: number;
+    mode: string;
+  };
+  canvas: {
+    width: number;
+    height: number;
+  };
+  anchor: {
+    centerX: number;
+    footYStand: number;
+    footYSit: number;
+  };
+  chains: Record<string, AnimationId[]>;
+  animations: AnimationClipMeta[];
+}
 
 export interface SpriteAssetCandidate {
   file: string;
@@ -178,6 +260,8 @@ export interface ResolvedSpriteAsset {
 export interface PetAssetsUpdate {
   manifest: SpriteManifest;
   assets: Record<string, ResolvedSpriteAsset>;
+  animationManifest?: AnimationManifest | null;
+  animations?: Record<string, ResolvedSpriteAsset>;
   changedKeys?: string[];
   revision: number;
 }
@@ -230,7 +314,6 @@ export interface AppConfig {
   port: number;
   sizePreset: SizePreset;
   scale: number;
-  gravityEnabled: boolean;
   doNotDisturb: boolean;
   streamSafeMode: boolean;
   waitingMaybeTimeoutMs: number;
@@ -264,6 +347,8 @@ export interface PetInitialState {
   visual: PetVisualSnapshot;
   manifest: SpriteManifest;
   assets: Record<string, ResolvedSpriteAsset>;
+  animationManifest?: AnimationManifest | null;
+  animations?: Record<string, ResolvedSpriteAsset>;
   assetsRevision: number;
 }
 
@@ -273,6 +358,7 @@ export const IPC_CHANNELS = {
   PET_PAUSED_CHANGE: 'pet:paused-change',
   PET_ASSETS_UPDATE: 'pet:assets-update',
   PET_INTERACTION: 'pet:interaction',
+  PET_CLIP_EVENT: 'pet:clip-event',
   PET_SET_IGNORE_MOUSE: 'pet:set-ignore-mouse',
   PET_MOVE_WINDOW: 'pet:move-window',
   PET_GET_INITIAL_STATE: 'pet:get-initial-state',

@@ -1,5 +1,11 @@
 import { LOGICAL_CANVAS, SIZE_PRESETS } from './constants';
-import type { AppConfig, SpriteBox, SpriteLayoutMode, SpriteManifest } from './types';
+import type {
+  AnimationManifest,
+  AppConfig,
+  SpriteBox,
+  SpriteLayoutMode,
+  SpriteManifest
+} from './types';
 
 export interface PetWindowMetrics {
   width: number;
@@ -43,6 +49,43 @@ export const FULL_CANVAS_RECT: NormalizedAssetRect = {
   height: 1
 };
 
+export const DEFAULT_ANIMATION_CANVAS = {
+  width: 720,
+  height: 938,
+  anchorCenterX: 360,
+  anchorFootYStand: 868,
+  anchorFootYSit: 881
+} as const;
+
+export function getContainHeightRect(
+  sourceWidth: number = DEFAULT_ANIMATION_CANVAS.width,
+  sourceHeight: number = DEFAULT_ANIMATION_CANVAS.height
+): NormalizedAssetRect {
+  if (sourceWidth <= 0 || sourceHeight <= 0) {
+    return FULL_CANVAS_RECT;
+  }
+  const sourceAspect = sourceWidth / sourceHeight;
+  const logicalAspect = LOGICAL_CANVAS.width / LOGICAL_CANVAS.height;
+  if (sourceAspect <= logicalAspect) {
+    const widthRatio = sourceAspect / logicalAspect;
+    return {
+      left: (1 - widthRatio) * 0.5,
+      top: 0,
+      width: widthRatio,
+      height: 1
+    };
+  }
+  const heightRatio = logicalAspect / sourceAspect;
+  return {
+    left: 0,
+    top: 1 - heightRatio,
+    width: 1,
+    height: heightRatio
+  };
+}
+
+export const ANIMATION_CONTAIN_RECT: NormalizedAssetRect = getContainHeightRect();
+
 const ASPECT_SPLIT_THRESHOLD = 0.775; // midpoint between 3:4 (0.75) and 4:5 (0.80)
 
 export function isLegacyManifestCanvas(canvas: { width: number; height: number }): boolean {
@@ -55,7 +98,11 @@ export function resolveAssetLayoutMode(
   naturalHeight: number,
   explicitLayout?: SpriteLayoutMode
 ): SpriteLayoutMode {
-  if (explicitLayout === 'full' || explicitLayout === 'legacy-inset') {
+  if (
+    explicitLayout === 'full' ||
+    explicitLayout === 'legacy-inset' ||
+    explicitLayout === 'contain-height'
+  ) {
     return explicitLayout;
   }
   if (naturalWidth <= 0 || naturalHeight <= 0) {
@@ -65,8 +112,62 @@ export function resolveAssetLayoutMode(
   return aspect >= ASPECT_SPLIT_THRESHOLD ? 'full' : 'legacy-inset';
 }
 
-export function getNormalizedAssetRect(layoutMode: SpriteLayoutMode): NormalizedAssetRect {
+export function getNormalizedAssetRect(
+  layoutMode: SpriteLayoutMode,
+  sourceSize?: { width: number; height: number }
+): NormalizedAssetRect {
+  if (layoutMode === 'contain-height') {
+    return sourceSize
+      ? getContainHeightRect(sourceSize.width, sourceSize.height)
+      : ANIMATION_CONTAIN_RECT;
+  }
   return layoutMode === 'full' ? FULL_CANVAS_RECT : LEGACY_INSET_RECT;
+}
+
+export function mapAnimationPointToLogical(
+  x: number,
+  y: number,
+  animCanvas: { width: number; height: number }
+): { x: number; y: number } {
+  if (animCanvas.width <= 0 || animCanvas.height <= 0) {
+    return { x, y };
+  }
+  const rect = getContainHeightRect(animCanvas.width, animCanvas.height);
+  return {
+    x: (rect.left + (x / animCanvas.width) * rect.width) * LOGICAL_CANVAS.width,
+    y: (rect.top + (y / animCanvas.height) * rect.height) * LOGICAL_CANVAS.height
+  };
+}
+
+export function mapAnimationBoxToLogical(
+  box: SpriteBox,
+  animCanvas: { width: number; height: number }
+): SpriteBox {
+  const tl = mapAnimationPointToLogical(box.x, box.y, animCanvas);
+  const br = mapAnimationPointToLogical(box.x + box.width, box.y + box.height, animCanvas);
+  return {
+    x: tl.x,
+    y: tl.y,
+    width: br.x - tl.x,
+    height: br.y - tl.y
+  };
+}
+
+export function getAnimationLogicalGroundY(
+  animManifest?: Pick<AnimationManifest, 'canvas' | 'anchor'> | null
+): number {
+  if (!animManifest || animManifest.canvas.height <= 0) {
+    return mapAnimationPointToLogical(
+      DEFAULT_ANIMATION_CANVAS.anchorCenterX,
+      DEFAULT_ANIMATION_CANVAS.anchorFootYStand,
+      DEFAULT_ANIMATION_CANVAS
+    ).y;
+  }
+  return mapAnimationPointToLogical(
+    animManifest.anchor.centerX,
+    animManifest.anchor.footYStand,
+    animManifest.canvas
+  ).y;
 }
 
 export function mapManifestPointToLogical(
@@ -112,7 +213,8 @@ export function getLogicalGroundY(manifest?: Pick<SpriteManifest, 'canvas' | 'an
 
 export function computePetWindowMetrics(
   config: Pick<AppConfig, 'sizePreset' | 'scale'>,
-  manifest?: Pick<SpriteManifest, 'canvas' | 'anchor'>
+  manifest?: Pick<SpriteManifest, 'canvas' | 'anchor'>,
+  animManifest?: Pick<AnimationManifest, 'canvas' | 'anchor'> | null
 ): PetWindowMetrics {
   const petHeight = Math.round(SIZE_PRESETS[config.sizePreset] * config.scale);
   const legacyGroundRatio =
@@ -131,7 +233,9 @@ export function computePetWindowMetrics(
   const width = Math.max(260, canvasWidth + sidePad * 2);
   const height = canvasHeight + topMargin + bottomPad;
 
-  const logicalGroundY = getLogicalGroundY(manifest);
+  const logicalGroundY = animManifest
+    ? getAnimationLogicalGroundY(animManifest)
+    : getLogicalGroundY(manifest);
   const belowGroundRatio = Math.max(0, 1 - logicalGroundY / LOGICAL_CANVAS.height);
   const groundOffsetFromBottom = Math.round(canvasHeight * belowGroundRatio) + bottomPad;
 
@@ -155,6 +259,51 @@ export function computeGroundedWindowY(
   const desiredY = workArea.y + workArea.height - windowHeight + groundOffsetFromBottom;
   const maxAllowedY = displayBounds.y + displayBounds.height - windowHeight;
   return Math.min(desiredY, maxAllowedY);
+}
+
+export interface ScreenRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export function getPetSafeBounds(
+  windowSize: { width: number; height: number },
+  workArea: ScreenRect,
+  displayBounds: ScreenRect
+): { minX: number; maxX: number; minY: number; maxY: number } {
+  const minX = workArea.x - Math.round(windowSize.width * 0.25);
+  const maxX = Math.max(minX, workArea.x + workArea.width - Math.round(windowSize.width * 0.75));
+  const minY = workArea.y - Math.round(windowSize.height * 0.15);
+  const maxY = Math.max(
+    minY,
+    displayBounds.y + displayBounds.height - Math.round(windowSize.height * 0.75)
+  );
+  return { minX, maxX, minY, maxY };
+}
+
+export function clampPetWindowPosition(
+  pos: { x: number; y: number },
+  windowSize: { width: number; height: number },
+  workArea: ScreenRect,
+  displayBounds: ScreenRect
+): { x: number; y: number } {
+  const { minX, maxX, minY, maxY } = getPetSafeBounds(windowSize, workArea, displayBounds);
+  return {
+    x: Math.min(maxX, Math.max(minX, Math.round(pos.x))),
+    y: Math.min(maxY, Math.max(minY, Math.round(pos.y)))
+  };
+}
+
+export function isPetWindowWithinSafeArea(
+  pos: { x: number; y: number },
+  windowSize: { width: number; height: number },
+  workArea: ScreenRect,
+  displayBounds: ScreenRect
+): boolean {
+  const { minX, maxX, minY, maxY } = getPetSafeBounds(windowSize, workArea, displayBounds);
+  return pos.x >= minX && pos.x <= maxX && pos.y >= minY && pos.y <= maxY;
 }
 
 export function computeStageLayout(

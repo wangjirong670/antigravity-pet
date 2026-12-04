@@ -63,7 +63,7 @@ onMounted(() => {
       </div>
       <nav class="tabs">
         <button :class="{ active: activeTab === 'general' }" @click="activeTab = 'general'">常规</button>
-        <button :class="{ active: activeTab === 'appearance' }" @click="activeTab = 'appearance'">外观与物理</button>
+        <button :class="{ active: activeTab === 'appearance' }" @click="activeTab = 'appearance'">外观与尺寸</button>
         <button :class="{ active: activeTab === 'interaction' }" @click="activeTab = 'interaction'">互动与台词</button>
         <button :class="{ active: activeTab === 'hooks' }" @click="activeTab = 'hooks'">Antigravity 联动</button>
         <button :class="{ active: activeTab === 'ai' }" @click="activeTab = 'ai'">AI 台词 (M2)</button>
@@ -98,7 +98,7 @@ onMounted(() => {
       </section>
 
       <section v-if="activeTab === 'appearance'" class="panel">
-        <h2>外观与物理</h2>
+        <h2>外观与尺寸</h2>
         <label class="field">
           <span>角色尺寸档位</span>
           <select
@@ -120,14 +120,6 @@ onMounted(() => {
             :value="config.scale"
             @change="patchConfig({ scale: Number(($event.target as HTMLInputElement).value) })"
           />
-        </label>
-        <label class="toggle">
-          <input
-            type="checkbox"
-            :checked="config.gravityEnabled"
-            @change="patchConfig({ gravityEnabled: ($event.target as HTMLInputElement).checked })"
-          />
-          <span>拖拽松手后重力落回任务栏（带弹跳）</span>
         </label>
       </section>
 
