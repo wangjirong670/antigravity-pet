@@ -8,6 +8,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
+from scipy.ndimage import distance_transform_edt
 
 from common import (
     DEFAULT_FPS,
@@ -17,12 +18,67 @@ from common import (
     STEP04_DIR,
     filter_by_only,
     is_valid_webm,
+    probe_video,
     read_exact,
 )
 
 TARGET_W = 540
 TARGET_H = 540
 DEFAULT_CRF = 35
+DEFAULT_OUTLINE_PX = 2.5
+DEFAULT_OUTLINE_COLOR = "#1e1828"
+DEFAULT_CHOKE_LOW = 40
+
+
+def _parse_hex_color(color: str) -> np.ndarray:
+    c = color.strip().lstrip("#")
+    if len(c) != 6:
+        raise ValueError(f"Invalid hex color: {color!r}")
+    return np.array([int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)], dtype=np.float32)
+
+
+def _apply_choke_and_outline(
+    rgba: np.ndarray,
+    outline_px: float,
+    outline_rgb: np.ndarray,
+    choke_low: int,
+) -> np.ndarray:
+    """Choke weak outer alpha fringe and composite foreground OVER an anti-aliased dark outline.
+
+    Applied at 1080x1080 master resolution prior to Lanczos downscale to 540x540.
+    """
+    rgb = rgba[..., :3].astype(np.float32)
+    alpha_u8 = rgba[..., 3].astype(np.float32)
+
+    if choke_low > 0:
+        fg_a = np.clip((alpha_u8 - choke_low) / (255.0 - choke_low), 0.0, 1.0)
+    else:
+        fg_a = alpha_u8 / 255.0
+
+    if outline_px <= 0:
+        out = np.empty_like(rgba)
+        out[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+        out[..., 3] = np.clip(fg_a * 255.0, 0, 255).astype(np.uint8)
+        return out
+
+    # Exact Euclidean distance from fg_a >= 0.5 silhouette for smooth subpixel outline
+    dist = distance_transform_edt(fg_a < 0.5)
+    outline_a = np.clip(outline_px + 0.5 - dist, 0.0, 1.0)
+
+    # Porter-Duff: choked foreground OVER anti-aliased outline
+    fg_a3 = fg_a[..., None]
+    ol_a3 = outline_a[..., None]
+    out_a = fg_a3 + ol_a3 * (1.0 - fg_a3)
+    out_rgb = np.where(
+        out_a > 1e-5,
+        (rgb * fg_a3 + outline_rgb[None, None, :] * ol_a3 * (1.0 - fg_a3)) / np.maximum(out_a, 1e-5),
+        0.0,
+    )
+
+    out = np.empty_like(rgba)
+    out[..., :3] = np.clip(out_rgb, 0, 255).astype(np.uint8)
+    out[..., 3] = np.clip(out_a[..., 0] * 255.0, 0, 255).astype(np.uint8)
+    return out
 
 
 def _encode_direct(src: Path, dst: Path, crf: int) -> None:
@@ -60,8 +116,21 @@ def _encode_direct(src: Path, dst: Path, crf: int) -> None:
         raise RuntimeError(f"step04_encode_webm failed for {src.name}: {res.stderr.strip()}")
 
 
-def _encode_with_loop_blend(src: Path, dst: Path, crf: int, loop_blend: int) -> None:
-    """Decode scaled RGBA frames, crossfade last N frames into first N frames, and encode VP9+Alpha."""
+def _encode_processed(
+    src: Path,
+    dst: Path,
+    crf: int,
+    loop_blend: int,
+    outline_px: float,
+    outline_color: str,
+    choke_low: int,
+) -> None:
+    """Decode master RGBA, apply choke + anti-aliased outline at 1080p, optional loop-blend, then Lanczos 540p VP9+Alpha."""
+    w, h, fps, _ = probe_video(src)
+    if fps <= 0:
+        fps = float(DEFAULT_FPS)
+    outline_rgb = _parse_hex_color(outline_color)
+
     p_dec = subprocess.Popen(
         [
             FFMPEG,
@@ -72,8 +141,6 @@ def _encode_with_loop_blend(src: Path, dst: Path, crf: int, loop_blend: int) -> 
             "libvpx-vp9",
             "-i",
             str(src),
-            "-vf",
-            f"scale={TARGET_W}:{TARGET_H}:flags=lanczos",
             "-f",
             "rawvideo",
             "-pix_fmt",
@@ -83,28 +150,33 @@ def _encode_with_loop_blend(src: Path, dst: Path, crf: int, loop_blend: int) -> 
         stdout=subprocess.PIPE,
     )
     assert p_dec.stdout is not None
-    frame_bytes = TARGET_W * TARGET_H * 4
+    frame_bytes = w * h * 4
     frames: list[np.ndarray] = []
     try:
         while True:
             buf = read_exact(p_dec.stdout, frame_bytes)
             if len(buf) < frame_bytes:
                 break
-            frames.append(np.frombuffer(buf, np.uint8).reshape(TARGET_H, TARGET_W, 4).copy())
+            rgba = np.frombuffer(buf, np.uint8).reshape(h, w, 4)
+            if outline_px > 0 or choke_low > 0:
+                rgba = _apply_choke_and_outline(rgba, outline_px, outline_rgb, choke_low)
+            else:
+                rgba = rgba.copy()
+            frames.append(rgba)
     finally:
         p_dec.stdout.close()
     rc_dec = p_dec.wait()
     if rc_dec != 0 or not frames:
-        raise RuntimeError(f"Failed decoding {src.name} for loop-blend (rc={rc_dec})")
+        raise RuntimeError(f"Failed decoding {src.name} (rc={rc_dec})")
 
     n = min(loop_blend, len(frames) // 2)
     if n > 0:
         total = len(frames)
         for i in range(n):
-            w = (i + 1) / (n + 1)
+            weight = (i + 1) / (n + 1)
             tail = frames[total - n + i].astype(np.float32)
             head = frames[i].astype(np.float32)
-            frames[total - n + i] = np.clip((1.0 - w) * tail + w * head, 0, 255).astype(np.uint8)
+            frames[total - n + i] = np.clip((1.0 - weight) * tail + weight * head, 0, 255).astype(np.uint8)
 
     p_enc = subprocess.Popen(
         [
@@ -118,13 +190,13 @@ def _encode_with_loop_blend(src: Path, dst: Path, crf: int, loop_blend: int) -> 
             "-pix_fmt",
             "rgba",
             "-s",
-            f"{TARGET_W}x{TARGET_H}",
+            f"{w}x{h}",
             "-r",
-            str(DEFAULT_FPS),
+            f"{fps:.6g}",
             "-i",
             "-",
             "-vf",
-            "format=yuva420p",
+            f"scale={TARGET_W}:{TARGET_H}:flags=lanczos,format=yuva420p",
             "-c:v",
             "libvpx-vp9",
             "-pix_fmt",
@@ -152,17 +224,17 @@ def _encode_with_loop_blend(src: Path, dst: Path, crf: int, loop_blend: int) -> 
         p_enc.stdin.close()
     rc_enc = p_enc.wait()
     if rc_enc != 0:
-        raise RuntimeError(f"Failed encoding {dst.name} after loop-blend (rc={rc_enc})")
+        raise RuntimeError(f"Failed encoding {dst.name} (rc={rc_enc})")
 
 
-def _process_one(args: tuple[Path, Path, int, int, bool]) -> tuple[str, int, int, bool]:
-    src, out_dir, crf, loop_blend, force = args
+def _process_one(args: tuple[Path, Path, int, int, float, str, int, bool]) -> tuple[str, int, int, bool]:
+    src, out_dir, crf, loop_blend, outline_px, outline_color, choke_low, force = args
     dst = out_dir / src.name
     src_size = src.stat().st_size
     if is_valid_webm(dst, src, min_size=10_000, force=force):
         return src.name, src_size, dst.stat().st_size, True
-    if loop_blend > 0:
-        _encode_with_loop_blend(src, dst, crf, loop_blend)
+    if loop_blend > 0 or outline_px > 0 or choke_low > 0:
+        _encode_processed(src, dst, crf, loop_blend, outline_px, outline_color, choke_low)
     else:
         _encode_direct(src, dst, crf)
     return src.name, src_size, dst.stat().st_size, False
@@ -174,6 +246,9 @@ def run(
     only: list[str] | None = None,
     crf: int = DEFAULT_CRF,
     loop_blend: int = 0,
+    outline_px: float = DEFAULT_OUTLINE_PX,
+    outline_color: str = DEFAULT_OUTLINE_COLOR,
+    choke_low: int = DEFAULT_CHOKE_LOW,
     force: bool = False,
     workers: int = DEFAULT_WORKERS,
 ) -> int:
@@ -183,7 +258,7 @@ def run(
         print(f"[step04_encode_webm] No matching WebM masters found in {src_dir}")
         return 1
 
-    tasks = [(v, out_dir, crf, loop_blend, force) for v in videos]
+    tasks = [(v, out_dir, crf, loop_blend, outline_px, outline_color, choke_low, force) for v in videos]
     total = len(tasks)
     max_workers = min(workers, total)
     out_total = 0
@@ -207,10 +282,24 @@ def main() -> int:
     parser.add_argument("--only", action="append", help="Process only matching clip stem(s).")
     parser.add_argument("--crf", type=int, default=DEFAULT_CRF)
     parser.add_argument("--loop-blend", type=int, default=0, help="Crossfade last N frames into first N frames.")
+    parser.add_argument("--outline-px", type=float, default=DEFAULT_OUTLINE_PX, help="Outer outline width at 1080p (0 disables).")
+    parser.add_argument("--outline-color", default=DEFAULT_OUTLINE_COLOR, help="Outer outline hex color (default #1e1828).")
+    parser.add_argument("--choke-low", type=int, default=DEFAULT_CHOKE_LOW, help="Clean weak fringe alpha < N (default 40).")
     parser.add_argument("--force", action="store_true", help="Re-encode even if valid output exists.")
     parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
     args = parser.parse_args()
-    return run(args.src, args.out, args.only, args.crf, args.loop_blend, args.force, args.workers)
+    return run(
+        args.src,
+        args.out,
+        args.only,
+        args.crf,
+        args.loop_blend,
+        args.outline_px,
+        args.outline_color,
+        args.choke_low,
+        args.force,
+        args.workers,
+    )
 
 
 if __name__ == "__main__":

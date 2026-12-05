@@ -9,11 +9,6 @@ from pathlib import Path
 
 import numpy as np
 
-try:
-    from scipy.ndimage import label as _nd_label
-except ImportError:  # pragma: no cover
-    _nd_label = None
-
 from common import (
     DEFAULT_WORKERS,
     FFMPEG,
@@ -25,53 +20,14 @@ from common import (
     read_exact,
 )
 
-# HSV green-screen keying thresholds (AGENTS.md §3.2)
-GREEN_HUE_MIN = 70.0
-GREEN_HUE_MAX = 170.0
-SAT_MIN = 0.15
-VAL_MIN = 0.15
+# HSV green-screen keying thresholds (AGENTS.md §3.2, tuned to protect ~180° cyan highlights)
+GREEN_HUE_MIN = 75.0
+GREEN_HUE_MAX = 150.0
+SAT_MIN = 0.14
+VAL_MIN = 0.12
 HUE_FEATHER = 6.0
-DESPILL_HUE_MIN = 66.0
-DESPILL_HUE_MAX = 178.0
-MAX_ENCLOSED_HOLE_PX = 400
-ENCLOSED_HOLE_MAX_MEAN_SAT = 0.75
-
-
-def _fill_small_enclosed_holes(alpha: np.ndarray, sat: np.ndarray) -> np.ndarray:
-    """Restore small enclosed low-saturation holes (e.g. iridescent star clip highlights).
-
-    Any transparent component (< 128) that does not touch the image border, has
-    area < MAX_ENCLOSED_HOLE_PX, and has mean HSV saturation < ENCLOSED_HOLE_MAX_MEAN_SAT
-    is restored to opaque (255), while real pure-green background gaps between hair
-    strands remain transparent.
-    """
-    if _nd_label is None:
-        return alpha
-    transparent = alpha < 128
-    labeled, num_features = _nd_label(transparent)
-    if num_features == 0:
-        return alpha
-
-    border_labels = np.unique(
-        np.concatenate([labeled[0, :], labeled[-1, :], labeled[:, 0], labeled[:, -1]])
-    )
-    counts = np.bincount(labeled.ravel())
-    sat_sums = np.bincount(labeled.ravel(), weights=sat.ravel())
-
-    keep_transparent = np.zeros(num_features + 1, dtype=bool)
-    keep_transparent[counts >= MAX_ENCLOSED_HOLE_PX] = True
-    with np.errstate(divide="ignore", invalid="ignore"):
-        mean_sat = np.where(counts > 0, sat_sums / np.maximum(counts, 1), 1.0)
-    keep_transparent[mean_sat >= ENCLOSED_HOLE_MAX_MEAN_SAT] = True
-    keep_transparent[border_labels] = True
-    keep_transparent[0] = False  # 0 is foreground
-
-    restore_mask = (labeled > 0) & (~keep_transparent[labeled])
-    if not restore_mask.any():
-        return alpha
-    out = alpha.copy()
-    out[restore_mask] = 255
-    return out
+DESPILL_HUE_MIN = 70.0
+DESPILL_HUE_MAX = 158.0
 
 
 def _rgb_to_hsv(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -221,7 +177,6 @@ def convert_video(src: Path, dst: Path) -> tuple[int, int]:
             val_factor = np.clip((val - (VAL_MIN - 0.04)) / 0.04, 0.0, 1.0)
             bg_strength = in_hue * sat_factor * val_factor
             alpha = np.clip((1.0 - bg_strength) * 255.0, 0, 255).astype(np.uint8)
-            alpha = _fill_small_enclosed_holes(alpha, sat)
 
             despilled = _despill_rgb(frame, hue, alpha)
             y, u, v = _rgb_to_yuv420(despilled, w_even, h_even)
