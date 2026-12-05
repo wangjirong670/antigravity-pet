@@ -79,7 +79,7 @@ export const IDLE_ANIMATION_POOL: readonly AnimationId[] = [
 ] as const;
 
 export const ANIMATION_DURATIONS_MS: Record<AnimationId, number> = {
-  '01_idle__stand_loop': 3960,
+  '01_idle__stand_loop': 5960,
   '02_coding__01_enter_from_stand': 4000,
   '02_coding__02_loop': 3080,
   '02_coding__03_exit_to_stand': 4000,
@@ -89,14 +89,14 @@ export const ANIMATION_DURATIONS_MS: Record<AnimationId, number> = {
   '04_sleep__01_enter_from_stand': 6000,
   '04_sleep__02_exit_to_stand': 6000,
   '05_action__inspect_magnifying_glass': 4000,
-  '05_action__think_pose': 4000,
-  '05_action__discover_point': 4000,
+  '05_action__think_pose': 4960,
+  '05_action__discover_point': 3960,
   '05_action__check_tablet': 6000,
-  '06_emote__wave_friendly': 4000,
-  '06_emote__cheer_jump': 4000,
-  '06_emote__tease_giggle_heart': 6000,
-  '06_emote__angry_pout_stomp': 6000,
-  '06_emote__cry_calm': 6000,
+  '06_emote__wave_friendly': 4960,
+  '06_emote__cheer_jump': 4960,
+  '06_emote__tease_giggle_heart': 4960,
+  '06_emote__angry_pout_stomp': 4960,
+  '06_emote__cry_calm': 4960,
   '06_emote__call_then_sad': 6000
 };
 

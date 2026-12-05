@@ -18,7 +18,8 @@ def main() -> int:
         description="Run v2 asset pipeline: step02 -> manual_mov override -> step03 -> step04 -> check_alpha."
     )
     parser.add_argument("--only", action="append", help="Process only matching clip stem(s) (repeatable).")
-    parser.add_argument("--crf", type=int, default=step04_encode_webm.DEFAULT_CRF, help="Step 04 VP9 CRF (default 35).")
+    parser.add_argument("--crf", type=int, default=step04_encode_webm.DEFAULT_CRF, help="Step 04 VP9 CRF (default 32).")
+    parser.add_argument("--size", type=int, default=step04_encode_webm.DEFAULT_SIZE, help="Step 04 square resolution (default 720).")
     parser.add_argument("--loop-blend", type=int, default=0, help="Step 04 loop crossfade frame count (default 0).")
     parser.add_argument("--outline-px", type=float, default=step04_encode_webm.DEFAULT_OUTLINE_PX, help="Step 04 outer outline width at 1080p (default 2.5).")
     parser.add_argument("--outline-color", default=step04_encode_webm.DEFAULT_OUTLINE_COLOR, help="Step 04 outer outline hex color (default #1e1828).")
@@ -42,6 +43,7 @@ def main() -> int:
     rc = step04_encode_webm.run(
         only=args.only,
         crf=args.crf,
+        size=args.size,
         loop_blend=args.loop_blend,
         outline_px=args.outline_px,
         outline_color=args.outline_color,

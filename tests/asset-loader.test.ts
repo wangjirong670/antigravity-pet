@@ -208,8 +208,10 @@ describe('AssetLoader hot-reload & multi-format resolution', () => {
     expect(hasEmptyFiles).toBe(false);
     expect(Object.keys(animations).length).toBe(19);
     expect(animations['01_idle__stand_loop'].primary.layout).toBe('contain-height');
+    expect(animations['01_idle__stand_loop'].primary.format).toBe('webm');
     expect(animations['01_idle__stand_loop'].primary.url).toMatch(
-      /^pet-asset:\/\/animations\/builtin\/01_idle__stand_loop\.webp\?v=\d+-\d+$/
+      /^pet-asset:\/\/animations\/builtin\/01_idle__stand_loop\.webm\?v=\d+-\d+$/
     );
+    expect(animations['02_coding__02_loop'].primary.format).toBe('webp');
   });
 });

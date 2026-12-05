@@ -29,6 +29,14 @@ interface AlphaMask {
   alpha: Uint8Array;
 }
 
+interface VideoClipBinding {
+  clipId: AnimationId;
+  instanceId: number;
+  loop: boolean;
+  holdLastFrame: boolean;
+  onClipEvent?: (event: PetClipEventReport) => void;
+}
+
 interface MediaSlot {
   root: HTMLDivElement;
   img: HTMLImageElement;
@@ -37,6 +45,10 @@ interface MediaSlot {
   animPlayer: AnimatedWebpPlayer | null;
   kind: 'none' | 'image' | 'video' | 'animated-canvas';
   gen: number;
+  naturalSize?: { width: number; height: number };
+  layoutMode?: SpriteLayoutMode;
+  videoClipBinding: VideoClipBinding | null;
+  videoClipCleanup: (() => void) | null;
 }
 
 const ALPHA_MASK_MAX_WIDTH = 256;
@@ -83,7 +95,17 @@ function createMediaSlot(): MediaSlot {
   root.appendChild(video);
   root.appendChild(canvas);
 
-  return { root, img, video, canvas, animPlayer: null, kind: 'none', gen: 0 };
+  return {
+    root,
+    img,
+    video,
+    canvas,
+    animPlayer: null,
+    kind: 'none',
+    gen: 0,
+    videoClipBinding: null,
+    videoClipCleanup: null
+  };
 }
 
 function snapToDevicePixel(val: number, dpr: number): number {
@@ -263,9 +285,13 @@ export class PetMediaStage {
         if (disp) {
           slot.animPlayer.setDisplayPixelSize(disp.width, disp.height);
         }
-        if (stageChanged && this.activeLayoutMode === 'contain-height') {
+        if (stageChanged && (slot.layoutMode ?? this.activeLayoutMode) === 'contain-height') {
           applyLayoutClass(slot.canvas, 'contain-height', nat, this.lastStageCanvasSize);
         }
+      } else if (stageChanged && slot.kind === 'video' && slot.layoutMode === 'contain-height' && slot.naturalSize) {
+        applyLayoutClass(slot.video, 'contain-height', slot.naturalSize, this.lastStageCanvasSize);
+      } else if (stageChanged && slot.kind === 'image' && slot.layoutMode === 'contain-height' && slot.naturalSize) {
+        applyLayoutClass(slot.img, 'contain-height', slot.naturalSize, this.lastStageCanvasSize);
       }
     }
   }
@@ -327,6 +353,10 @@ export class PetMediaStage {
       !this.isFallbackActive
     ) {
       this.displayedClipInstanceId = instanceId;
+      const activeSlot = this.slots[this.activeSlotIndex];
+      if (activeSlot.videoClipBinding && activeSlot.videoClipBinding.clipId === clipId) {
+        activeSlot.videoClipBinding.instanceId = instanceId;
+      }
       return true;
     }
     return false;
@@ -402,6 +432,10 @@ export class PetMediaStage {
           this.inFlightClipId = null;
           this.inFlightClipInstanceId = null;
           this.inFlightPrimaryUrl = '';
+          const effectiveTransition: 'cut' | 'crossfade' =
+            directive.transition === 'crossfade' || this.activeCandidate?.format === 'webm'
+              ? 'crossfade'
+              : 'cut';
           this.commitSlot(
             standbyIndex,
             directive.clipId,
@@ -410,16 +444,23 @@ export class PetMediaStage {
             i > 0,
             committedInstanceId,
             naturalSize,
-            directive.transition
+            effectiveTransition
           );
           return true;
         }
       }
 
-      // 2. Fallback to standard <img> / <video> on current standby slot
+      // 2. Native <video> (VP9+Alpha WebM primary path) or standard <img> on standby slot
       if (seq !== this.loadSeq) return false;
       const standbyIndex: 0 | 1 = this.hasRenderedAny ? (this.activeSlotIndex === 0 ? 1 : 0) : 0;
-      const loaded = await this.loadCandidateIntoSlot(standbyIndex, candidate, candidate.url, seq);
+      const clipBinding: VideoClipBinding = {
+        clipId: directive.clipId,
+        instanceId: directive.instanceId,
+        loop: directive.loop,
+        holdLastFrame: directive.holdLastFrame,
+        onClipEvent: options.onClipEvent
+      };
+      const loaded = await this.loadCandidateIntoSlot(standbyIndex, candidate, candidate.url, seq, clipBinding);
       if (seq !== this.loadSeq) {
         return false;
       }
@@ -433,6 +474,12 @@ export class PetMediaStage {
         this.inFlightClipId = null;
         this.inFlightClipInstanceId = null;
         this.inFlightPrimaryUrl = '';
+        const effectiveTransition: 'cut' | 'crossfade' =
+          directive.transition === 'crossfade' ||
+          candidate.format === 'webm' ||
+          this.activeCandidate?.format === 'webm'
+            ? 'crossfade'
+            : 'cut';
         this.commitSlot(
           standbyIndex,
           directive.clipId,
@@ -441,7 +488,7 @@ export class PetMediaStage {
           i > 0,
           committedInstanceId,
           loaded.naturalSize,
-          directive.transition
+          effectiveTransition
         );
         return true;
       }
@@ -643,7 +690,7 @@ export class PetMediaStage {
         if (nextSlot.gen === nextGen && nextSlot.root.classList.contains('active')) {
           nextSlot.root.classList.remove('crossfade');
         }
-      }, 170);
+      }, 190);
     } else {
       nextSlot.root.classList.remove('leaving', 'crossfade');
       nextSlot.root.classList.add('active');
@@ -666,6 +713,9 @@ export class PetMediaStage {
     this.lastVideoSampleAt = 0;
 
     if (nextSlot.kind === 'video') {
+      if (clipInstanceId !== null && nextSlot.videoClipBinding) {
+        nextSlot.videoClipBinding.instanceId = clipInstanceId;
+      }
       if (this.paused) {
         nextSlot.video.pause();
       } else {
@@ -676,7 +726,16 @@ export class PetMediaStage {
     }
   }
 
+  private clearSlotVideoBinding(slot: MediaSlot): void {
+    if (slot.videoClipCleanup) {
+      slot.videoClipCleanup();
+      slot.videoClipCleanup = null;
+    }
+    slot.videoClipBinding = null;
+  }
+
   private releaseSlotMedia(slot: MediaSlot): void {
+    this.clearSlotVideoBinding(slot);
     if (slot.animPlayer) {
       slot.animPlayer.dispose();
       slot.animPlayer = null;
@@ -686,9 +745,12 @@ export class PetMediaStage {
       slot.video.removeAttribute('src');
       slot.video.load();
     }
+    slot.naturalSize = undefined;
+    slot.layoutMode = undefined;
   }
 
   private resetSlot(slot: MediaSlot): void {
+    this.clearSlotVideoBinding(slot);
     slot.root.classList.remove('active', 'leaving', 'crossfade');
     slot.img.classList.add('hidden');
     slot.video.classList.add('hidden');
@@ -701,6 +763,8 @@ export class PetMediaStage {
     slot.video.removeAttribute('src');
     slot.video.load();
     slot.kind = 'none';
+    slot.naturalSize = undefined;
+    slot.layoutMode = undefined;
   }
 
   private mountAnimatedPlayerIntoSlot(
@@ -711,6 +775,7 @@ export class PetMediaStage {
   ): void {
     slot.gen += 1;
     slot.root.classList.remove('leaving', 'crossfade');
+    this.clearSlotVideoBinding(slot);
     if (slot.animPlayer) {
       slot.animPlayer.dispose();
       slot.animPlayer = null;
@@ -735,17 +800,20 @@ export class PetMediaStage {
     slot.canvas = player.canvas;
     slot.animPlayer = player;
     slot.kind = 'animated-canvas';
+    slot.naturalSize = naturalSize;
+    slot.layoutMode = layoutMode;
   }
 
   private loadCandidateIntoSlot(
     slotIndex: 0 | 1,
     candidate: SpriteAssetCandidate,
     requestUrl: string,
-    seq: number
+    seq: number,
+    clipBinding?: VideoClipBinding
   ): Promise<{ layoutMode: SpriteLayoutMode; naturalSize?: { width: number; height: number } } | null> {
     const slot = this.slots[slotIndex];
     if (candidate.format === 'webm') {
-      return this.loadVideoIntoSlot(slot, candidate, requestUrl, seq);
+      return this.loadVideoIntoSlot(slot, candidate, requestUrl, seq, clipBinding);
     }
     return this.loadImageIntoSlot(slot, candidate, requestUrl, seq);
   }
@@ -757,6 +825,7 @@ export class PetMediaStage {
     seq: number
   ): Promise<{ layoutMode: SpriteLayoutMode; naturalSize?: { width: number; height: number } } | null> {
     return new Promise((resolve) => {
+      this.clearSlotVideoBinding(slot);
       if (slot.animPlayer) {
         slot.animPlayer.dispose();
         slot.animPlayer = null;
@@ -807,9 +876,11 @@ export class PetMediaStage {
           img.naturalHeight,
           candidate.layout
         );
-        applyLayoutClass(img, layoutMode, naturalSize);
+        applyLayoutClass(img, layoutMode, naturalSize, this.lastStageCanvasSize);
         img.classList.remove('hidden');
         slot.kind = 'image';
+        slot.naturalSize = naturalSize;
+        slot.layoutMode = layoutMode;
         this.cacheImageAlpha(candidate.url, img);
         finish({ layoutMode, naturalSize });
       };
@@ -828,9 +899,11 @@ export class PetMediaStage {
     slot: MediaSlot,
     candidate: SpriteAssetCandidate,
     requestUrl: string,
-    seq: number
+    seq: number,
+    clipBinding?: VideoClipBinding
   ): Promise<{ layoutMode: SpriteLayoutMode; naturalSize?: { width: number; height: number } } | null> {
     return new Promise((resolve) => {
+      this.clearSlotVideoBinding(slot);
       if (slot.animPlayer) {
         slot.animPlayer.dispose();
         slot.animPlayer = null;
@@ -871,9 +944,51 @@ export class PetMediaStage {
           video.videoHeight,
           candidate.layout
         );
-        applyLayoutClass(video, layoutMode, naturalSize);
+        applyLayoutClass(video, layoutMode, naturalSize, this.lastStageCanvasSize);
         video.classList.remove('hidden');
         slot.kind = 'video';
+        slot.naturalSize = naturalSize;
+        slot.layoutMode = layoutMode;
+
+        if (clipBinding) {
+          const binding: VideoClipBinding = { ...clipBinding };
+          slot.videoClipBinding = binding;
+          let lastTime = 0;
+
+          const onEnded = () => {
+            if (slot.videoClipBinding !== binding) return;
+            binding.onClipEvent?.({
+              type: 'ended',
+              clipId: binding.clipId,
+              instanceId: binding.instanceId
+            });
+          };
+
+          const onTimeUpdate = () => {
+            if (slot.videoClipBinding !== binding) return;
+            const cur = video.currentTime;
+            const dur = video.duration;
+            if (binding.loop && Number.isFinite(dur) && dur > 0.5 && lastTime > dur * 0.6 && cur < lastTime - 0.4) {
+              binding.onClipEvent?.({
+                type: 'loop_boundary',
+                clipId: binding.clipId,
+                instanceId: binding.instanceId
+              });
+            }
+            lastTime = cur;
+          };
+
+          if (!binding.loop) {
+            video.addEventListener('ended', onEnded);
+          } else {
+            video.addEventListener('timeupdate', onTimeUpdate);
+          }
+          slot.videoClipCleanup = () => {
+            video.removeEventListener('ended', onEnded);
+            video.removeEventListener('timeupdate', onTimeUpdate);
+          };
+        }
+
         if (!this.paused) {
           try {
             await video.play();
@@ -896,7 +1011,7 @@ export class PetMediaStage {
 
       video.pause();
       video.muted = true;
-      video.loop = true;
+      video.loop = clipBinding ? clipBinding.loop : true;
       video.autoplay = true;
       video.playsInline = true;
       video.src = requestUrl;

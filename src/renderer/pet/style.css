@@ -57,11 +57,11 @@ body {
   opacity: 0;
   visibility: visible;
   z-index: 1;
-  transition: opacity 90ms ease-out 40ms;
+  transition: opacity 110ms ease-out 50ms;
 }
 
 .media-slot.crossfade {
-  transition: opacity 140ms ease;
+  transition: opacity 160ms ease;
 }
 
 .media-slot.active {
@@ -81,6 +81,10 @@ body {
   -webkit-user-select: none;
   -webkit-user-drag: none;
   object-fit: fill;
+}
+
+video.pet-media-el {
+  filter: url(#pet-alpha-fix);
 }
 
 .pet-media-el.hidden {

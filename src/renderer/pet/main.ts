@@ -73,9 +73,13 @@ function getLogicalBoxes(
   if (animManifest && clipId) {
     const animMeta = animManifest.animations.find((a) => a.name === clipId);
     if (animMeta?.bbox && animMeta?.headBox) {
+      const clipCanvas =
+        animMeta.canvas_size && animMeta.canvas_size[0] > 0 && animMeta.canvas_size[1] > 0
+          ? { width: animMeta.canvas_size[0], height: animMeta.canvas_size[1] }
+          : animManifest.canvas;
       return {
-        headBox: mapAnimationBoxToLogical(animMeta.headBox, animManifest.canvas),
-        bbox: mapAnimationBoxToLogical(animMeta.bbox, animManifest.canvas)
+        headBox: mapAnimationBoxToLogical(animMeta.headBox, clipCanvas),
+        bbox: mapAnimationBoxToLogical(animMeta.bbox, clipCanvas)
       };
     }
   }

@@ -22,8 +22,7 @@ from common import (
     read_exact,
 )
 
-TARGET_W = 540
-TARGET_H = 540
+DEFAULT_SIZE = 720
 DEFAULT_CRF = 32
 DEFAULT_OUTLINE_PX = 2.0
 DEFAULT_OUTLINE_COLOR = "#1e1828"
@@ -90,7 +89,7 @@ def _apply_choke_and_outline(
     return out
 
 
-def _encode_direct(src: Path, dst: Path, crf: int) -> None:
+def _encode_direct(src: Path, dst: Path, crf: int, size: int) -> None:
     cmd = [
         FFMPEG,
         "-y",
@@ -102,7 +101,7 @@ def _encode_direct(src: Path, dst: Path, crf: int) -> None:
         "-i",
         str(src),
         "-vf",
-        f"scale={TARGET_W}:{TARGET_H}:flags=lanczos,format=yuva420p",
+        f"scale={size}:{size}:flags=lanczos,format=yuva420p",
         "-c:v",
         "libvpx-vp9",
         "-pix_fmt",
@@ -129,12 +128,13 @@ def _encode_processed(
     src: Path,
     dst: Path,
     crf: int,
+    size: int,
     loop_blend: int,
     outline_px: float,
     outline_color: str,
     choke_low: int,
 ) -> None:
-    """Decode master RGBA, apply choke + continuous soft outline at 1080p, optional loop-blend, then Lanczos 540p VP9+Alpha."""
+    """Decode master RGBA, apply choke + continuous soft outline at 1080p, optional loop-blend, then Lanczos VP9+Alpha."""
     w, h, fps, _ = probe_video(src)
     if fps <= 0:
         fps = float(DEFAULT_FPS)
@@ -206,7 +206,7 @@ def _encode_processed(
             "-i",
             "-",
             "-vf",
-            f"scale={TARGET_W}:{TARGET_H}:flags=lanczos,format=yuva420p",
+            f"scale={size}:{size}:flags=lanczos,format=yuva420p",
             "-c:v",
             "libvpx-vp9",
             "-pix_fmt",
@@ -237,16 +237,16 @@ def _encode_processed(
         raise RuntimeError(f"Failed encoding {dst.name} (rc={rc_enc})")
 
 
-def _process_one(args: tuple[Path, Path, int, int, float, str, int, bool]) -> tuple[str, int, int, bool]:
-    src, out_dir, crf, loop_blend, outline_px, outline_color, choke_low, force = args
+def _process_one(args: tuple[Path, Path, int, int, int, float, str, int, bool]) -> tuple[str, int, int, bool]:
+    src, out_dir, crf, size, loop_blend, outline_px, outline_color, choke_low, force = args
     dst = out_dir / src.name
     src_size = src.stat().st_size
     if is_valid_webm(dst, src, min_size=10_000, force=force):
         return src.name, src_size, dst.stat().st_size, True
     if loop_blend > 0 or outline_px > 0 or choke_low > 0:
-        _encode_processed(src, dst, crf, loop_blend, outline_px, outline_color, choke_low)
+        _encode_processed(src, dst, crf, size, loop_blend, outline_px, outline_color, choke_low)
     else:
-        _encode_direct(src, dst, crf)
+        _encode_direct(src, dst, crf, size)
     return src.name, src_size, dst.stat().st_size, False
 
 
@@ -255,6 +255,7 @@ def run(
     out_dir: Path = STEP04_DIR,
     only: list[str] | None = None,
     crf: int = DEFAULT_CRF,
+    size: int = DEFAULT_SIZE,
     loop_blend: int = 0,
     outline_px: float = DEFAULT_OUTLINE_PX,
     outline_color: str = DEFAULT_OUTLINE_COLOR,
@@ -268,7 +269,7 @@ def run(
         print(f"[step04_encode_webm] No matching WebM masters found in {src_dir}")
         return 1
 
-    tasks = [(v, out_dir, crf, loop_blend, outline_px, outline_color, choke_low, force) for v in videos]
+    tasks = [(v, out_dir, crf, size, loop_blend, outline_px, outline_color, choke_low, force) for v in videos]
     total = len(tasks)
     max_workers = min(workers, total)
     out_total = 0
@@ -286,11 +287,12 @@ def run(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Step 04: Encode 540x540 VP9+Alpha playback WebMs.")
+    parser = argparse.ArgumentParser(description="Step 04: Encode square VP9+Alpha playback WebMs.")
     parser.add_argument("--src", type=Path, default=STEP03_DIR)
     parser.add_argument("--out", type=Path, default=STEP04_DIR)
     parser.add_argument("--only", action="append", help="Process only matching clip stem(s).")
     parser.add_argument("--crf", type=int, default=DEFAULT_CRF)
+    parser.add_argument("--size", type=int, default=DEFAULT_SIZE, help="Output square resolution (default 720 for 4K HiDPI).")
     parser.add_argument("--loop-blend", type=int, default=0, help="Crossfade last N frames into first N frames.")
     parser.add_argument("--outline-px", type=float, default=DEFAULT_OUTLINE_PX, help="Outer outline radius at 1080p (0 disables).")
     parser.add_argument("--outline-color", default=DEFAULT_OUTLINE_COLOR, help="Outer outline hex color (default #1e1828).")
@@ -303,6 +305,7 @@ def main() -> int:
         args.out,
         args.only,
         args.crf,
+        args.size,
         args.loop_blend,
         args.outline_px,
         args.outline_color,

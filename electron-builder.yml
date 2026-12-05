@@ -2,6 +2,7 @@ appId: dev.antigravity.pet
 productName: Antigravity Pet
 directories:
   output: release
+afterPack: build/after-pack.cjs
 files:
   - out/**/*
   - package.json

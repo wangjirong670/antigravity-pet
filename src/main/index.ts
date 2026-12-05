@@ -92,7 +92,7 @@ interface DemoActionItem {
 }
 
 const DEMO_ACTION_GROUPS: Array<DemoActionItem | 'separator'> = [
-  { label: '待机 · 站立微笑循环', clipId: '01_idle__stand_loop', bubbleGroup: 'idle' },
+  { label: '待机 · [v2] 站立微笑循环', clipId: '01_idle__stand_loop', bubbleGroup: 'idle' },
   { label: '睡眠 · 揉眼入睡（末帧保持）', clipId: '04_sleep__01_enter_from_stand', bubbleGroup: 'sleep' },
   { label: '醒来 · 起身伸懒腰', clipId: '04_sleep__02_exit_to_stand', bubbleGroup: 'wake' },
   'separator',
@@ -116,15 +116,15 @@ const DEMO_ACTION_GROUPS: Array<DemoActionItem | 'separator'> = [
   },
   'separator',
   { label: '动作 · 放大镜查探', clipId: '05_action__inspect_magnifying_glass', bubbleGroup: 'searching' },
-  { label: '动作 · 托下巴思考', clipId: '05_action__think_pose', bubbleGroup: 'thinking' },
-  { label: '动作 · 惊喜指点发现', clipId: '05_action__discover_point', bubbleGroup: 'waiting_user' },
+  { label: '动作 · [v2] 托下巴思考', clipId: '05_action__think_pose', bubbleGroup: 'thinking' },
+  { label: '动作 · [v2] 被戳受惊张望', clipId: '05_action__discover_point', bubbleGroup: 'waiting_user' },
   { label: '动作 · 掏平板看状态', clipId: '05_action__check_tablet', bubbleGroup: 'running' },
   'separator',
-  { label: '情绪 · 友好招手微笑', clipId: '06_emote__wave_friendly', bubbleGroup: 'greeting' },
-  { label: '情绪 · 双臂欢呼轻跳', clipId: '06_emote__cheer_jump', bubbleGroup: 'celebrate' },
-  { label: '情绪 · 坏笑→偷笑→比心', clipId: '06_emote__tease_giggle_heart', bubbleGroup: 'idle_action' },
-  { label: '情绪 · 鼓腮嘟嘴→跺脚', clipId: '06_emote__angry_pout_stomp', bubbleGroup: 'angry' },
-  { label: '情绪 · 受惊捂脸→哭泣平复', clipId: '06_emote__cry_calm', bubbleGroup: 'error' },
+  { label: '情绪 · [v2] 友好招手微笑', clipId: '06_emote__wave_friendly', bubbleGroup: 'greeting' },
+  { label: '情绪 · [v2] 双臂欢呼轻跳', clipId: '06_emote__cheer_jump', bubbleGroup: 'celebrate' },
+  { label: '情绪 · [v2] 脸红害羞开心', clipId: '06_emote__tease_giggle_heart', bubbleGroup: 'idle_action' },
+  { label: '情绪 · [v2] 正面叉腰跺脚', clipId: '06_emote__angry_pout_stomp', bubbleGroup: 'angry' },
+  { label: '情绪 · [v2] 慌乱摆手叹气', clipId: '06_emote__cry_calm', bubbleGroup: 'error' },
   { label: '情绪 · 热情呼唤→失落委屈', clipId: '06_emote__call_then_sad', bubbleGroup: 'waiting_user_maybe' }
 ];
 

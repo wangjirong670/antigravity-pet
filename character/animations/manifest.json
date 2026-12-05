@@ -36,7 +36,7 @@
   "animations": [
     {
       "name": "01_idle__stand_loop",
-      "file": "01_idle__stand_loop.webp",
+      "file": "01_idle__stand_loop.webm",
       "group": "idle",
       "chain": "core_idle",
       "chain_order": 1,
@@ -53,30 +53,30 @@
         "05_action__*",
         "06_emote__*"
       ],
-      "desc": "站立待机循环：微笑睁眼→平静微晃→闭眼轻摇头→睁眼微笑",
+      "desc": "v2 纯Q待机循环：正面自然呼吸、轻晃与眨眼微笑",
       "fps": 24,
-      "frames": 95,
-      "duration_sec": 3.96,
+      "frames": 143,
+      "duration_sec": 5.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 113,
-        "y": 141,
-        "width": 494,
-        "height": 727
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 186,
-        "y": 141,
-        "width": 349,
-        "height": 305
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 8186.9
+      "size_kb": 676.9
     },
     {
       "name": "02_coding__01_enter_from_stand",
@@ -442,7 +442,7 @@
     },
     {
       "name": "05_action__think_pose",
-      "file": "05_action__think_pose.webp",
+      "file": "05_action__think_pose.webm",
       "group": "action",
       "chain": null,
       "chain_order": null,
@@ -455,34 +455,34 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "托下巴思考：左手托肘右手托下巴思考、闭眼睁眼微向上看后恢复站立",
+      "desc": "v2 纯Q思考：托下巴歪头思考、眨眼后恢复站立",
       "fps": 24,
-      "frames": 96,
-      "duration_sec": 4.0,
+      "frames": 119,
+      "duration_sec": 4.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 113,
-        "y": 142,
-        "width": 494,
-        "height": 726
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 186,
-        "y": 142,
-        "width": 348,
-        "height": 305
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 8296.9
+      "size_kb": 531.6
     },
     {
       "name": "05_action__discover_point",
-      "file": "05_action__discover_point.webp",
+      "file": "05_action__discover_point.webm",
       "group": "action",
       "chain": null,
       "chain_order": null,
@@ -495,30 +495,30 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "惊喜发现：睁大眼睛单手向前指点、另一手捂嘴惊讶后恢复站立",
+      "desc": "v2 纯Q受惊：被戳轻跳睁大眼张望后恢复站立",
       "fps": 24,
-      "frames": 96,
-      "duration_sec": 4.0,
+      "frames": 95,
+      "duration_sec": 3.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 113,
-        "y": 142,
-        "width": 494,
-        "height": 726
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 186,
-        "y": 142,
-        "width": 348,
-        "height": 305
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 8597.9
+      "size_kb": 519.8
     },
     {
       "name": "05_action__check_tablet",
@@ -562,7 +562,7 @@
     },
     {
       "name": "06_emote__wave_friendly",
-      "file": "06_emote__wave_friendly.webp",
+      "file": "06_emote__wave_friendly.webm",
       "group": "emote",
       "chain": null,
       "chain_order": null,
@@ -575,34 +575,34 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "友好招手：抬单手到头旁友好招手微笑并自然眨眼后放下",
+      "desc": "v2 纯Q招手：友好抬手挥手微笑后恢复站立",
       "fps": 24,
-      "frames": 96,
-      "duration_sec": 4.0,
+      "frames": 119,
+      "duration_sec": 4.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 113,
-        "y": 142,
-        "width": 494,
-        "height": 726
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 186,
-        "y": 142,
-        "width": 348,
-        "height": 305
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 8628.6
+      "size_kb": 537.8
     },
     {
       "name": "06_emote__cheer_jump",
-      "file": "06_emote__cheer_jump.webp",
+      "file": "06_emote__cheer_jump.webm",
       "group": "emote",
       "chain": null,
       "chain_order": null,
@@ -615,34 +615,34 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "欢呼轻跳：双臂高举欢呼直腿轻跳，平稳落回同一地面线恢复站立",
+      "desc": "v2 纯Q欢呼：双臂高举欢呼轻跳落地恢复站立",
       "fps": 24,
-      "frames": 96,
-      "duration_sec": 4.0,
+      "frames": 119,
+      "duration_sec": 4.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 113,
-        "y": 142,
-        "width": 494,
-        "height": 726
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 186,
-        "y": 142,
-        "width": 348,
-        "height": 305
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 8303.8
+      "size_kb": 737.5
     },
     {
       "name": "06_emote__tease_giggle_heart",
-      "file": "06_emote__tease_giggle_heart.webp",
+      "file": "06_emote__tease_giggle_heart.webm",
       "group": "emote",
       "chain": null,
       "chain_order": null,
@@ -655,34 +655,34 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "合并情绪微剧场：叉腰坏笑→脸红捂嘴偷笑→深脸红比指心回站立",
+      "desc": "v2 纯Q害羞开心：脸红害羞微笑轻晃后恢复站立",
       "fps": 24,
-      "frames": 144,
-      "duration_sec": 6.0,
+      "frames": 119,
+      "duration_sec": 4.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 113,
-        "y": 142,
-        "width": 494,
-        "height": 726
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 186,
-        "y": 142,
-        "width": 348,
-        "height": 305
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 12390.1
+      "size_kb": 589.7
     },
     {
       "name": "06_emote__angry_pout_stomp",
-      "file": "06_emote__angry_pout_stomp.webp",
+      "file": "06_emote__angry_pout_stomp.webm",
       "group": "emote",
       "chain": null,
       "chain_order": null,
@@ -695,34 +695,34 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "合并情绪微剧场：抬臂鼓腮生气嘟嘴→放手气鼓鼓跺脚→平复回站立",
+      "desc": "v2 纯Q生气跺脚：正面鼓腮叉腰交替跺脚后恢复站立",
       "fps": 24,
-      "frames": 144,
-      "duration_sec": 6.0,
+      "frames": 119,
+      "duration_sec": 4.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 113,
-        "y": 142,
-        "width": 494,
-        "height": 726
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 186,
-        "y": 142,
-        "width": 348,
-        "height": 305
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 12462.5
+      "size_kb": 737.8
     },
     {
       "name": "06_emote__cry_calm",
-      "file": "06_emote__cry_calm.webp",
+      "file": "06_emote__cry_calm.webm",
       "group": "emote",
       "chain": null,
       "chain_order": null,
@@ -735,30 +735,30 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "合并情绪微剧场：受惊双手捂脸→哭泣揉眼擦泪→平复恢复站立",
+      "desc": "v2 纯Q报错：慌乱摆手轻叹气后平复恢复站立",
       "fps": 24,
-      "frames": 144,
-      "duration_sec": 6.0,
+      "frames": 119,
+      "duration_sec": 4.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 113,
-        "y": 142,
-        "width": 494,
-        "height": 726
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 186,
-        "y": 142,
-        "width": 348,
-        "height": 305
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 13273.5
+      "size_kb": 597.3
     },
     {
       "name": "06_emote__call_then_sad",
