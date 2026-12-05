@@ -1,0 +1,121 @@
+# Antigravity Pet v2 — Google Flow (`omni_1_2_flash`) 提示词库与调用规范
+
+> 本文件专为 **Google Flow (`omni_1_2_flash`) 首尾帧模式 (`i2v` + `initial_frame` + `end_frame`)** 定制，仅包含最稳、抽卡成本最低的 **`A → A` 单段闭环动作**（复杂持续循环态如睡觉/敲代码/阅读暂缓，后续观察完 `dsh-pet` 体验后再决策）。
+
+---
+
+## 1. Google Flow 首尾帧最优提示词铁律（与国内豆包/可灵的关键区别）
+
+1. **优先英文提示词**：Google Flow（Veo / Omni）对英文电影机位词和 2D 动画动力学词的遵循度明显高于中文。
+2. **不要重复堆砌外貌和服装描述**：首尾帧像素已经给模型看过了，再大段描述“蓝紫渐变波浪长发、深蓝露肩上衣、白袜厚底鞋”反而容易跟原图像素打架导致细节重绘漂移。**把 80% 篇幅留给纯粹的动作过程与节奏（kinetics & pacing）**。
+3. **显式锁死机位、纯绿背景与静音**：
+   - 必须显式关闭运镜（`Static locked-off tripod camera, fixed frame, zero pan, zero zoom`）；
+   - 必须锁死绿幕与无影（`Solid uniform #00FF00 chroma key green screen background stays completely frozen, flat lighting, no floor shadow`）；
+   - **必须显式静音/闭嘴**（`Silent, no dialogue, no lip movement, no sound effects`），否则 Flow 会默认脑补配音并强行让角色张嘴乱说话。
+4. **禁用 `creative-director` 润色工具**：调用 `gflow_generate_video` 时 **绝对不要传 `tools: [{"name": "creative-director"}]`**，否则它会自动加电影运镜、立体光影和背景氛围，直接毁掉纯绿幕和静态机位。
+5. **75 分工程兜底放行**：`omni_1_2_flash` 首尾帧为软条件引导，只要**动作可爱、脸和异色瞳没崩、没切出画幅**即可直接放行，微偏移/绿幕偏色/首尾几像素差由本地 `step02–step04` 与前端 180ms crossfade 吞掉。
+
+---
+
+## 2. `gflow` MCP 标准调用参数模板
+
+- **固定首尾帧底图**（`initial_frame` 与 `end_frame` 传同一张）：
+  `c:\Users\24402\Antigravity\antigravity-pet\character\v2_refs\gemini_pure_chibi_flow_16x9.png`
+- **推荐参数**：
+  ```json
+  {
+    "mode": "i2v",
+    "model": "omni_1_2_flash",
+    "aspect": "16:9",
+    "duration": 5,
+    "count": 1,
+    "initial_frame": "c:\\Users\\24402\\Antigravity\\antigravity-pet\\character\\v2_refs\\gemini_pure_chibi_flow_16x9.png",
+    "end_frame": "c:\\Users\\24402\\Antigravity\\antigravity-pet\\character\\v2_refs\\gemini_pure_chibi_flow_16x9.png",
+    "prompt": "<下方任意一条英文提示词>"
+  }
+  ```
+- **避坑提醒**：
+  - `mode="i2v"` 时**不可**同时传 `reference_images` 或 `reference_entities`（互斥，会报错）；
+  - `omni_1_2_flash` 带 `end_frame` 时 `duration` 支持 `3–10` 秒，**强烈推荐 `4–6` 秒**（短时长角色最稳、抽卡成功率最高）；
+  - **禁止**对失败的模糊扣费任务自动重发（遵守 `gflow` `reconcile` 规则）。
+
+---
+
+## 3. 固定前后缀结构（已内嵌到下方每条即用提示词中）
+
+- **固定头**：`Static locked-off tripod camera, fixed frame, zero pan, zero zoom. 2D traditional cel-shaded anime animation, clean outlines, flat lighting, no floor shadow. Solid uniform #00FF00 chroma key green screen background stays completely frozen. Keep the chibi character's exact design, proportions, heterochromatic eyes, and centered foot anchor unchanged.`
+- **固定尾**：`Stay fully inside the frame with generous green margin. Smoothly return to the exact resting standing pose of the end frame. Silent, no dialogue, no lip movement, no sound effects.`
+
+---
+
+## 4. MVP 10 条即用单段动作提示词（全 `A → A`，按推荐优先级排序）
+
+### 01. `01_idle__stand_loop`（主待机呼吸｜推荐 `duration: 6`）
+- **用途**：`idle` 主循环（全库最优先验证）
+- **Prompt（直接复制）**：
+```text
+Static locked-off tripod camera, fixed frame, zero pan, zero zoom. 2D traditional cel-shaded anime animation, clean outlines, flat lighting, no floor shadow. Solid uniform #00FF00 chroma key green screen background stays completely frozen. Keep the chibi character's exact design, proportions, heterochromatic eyes, and centered foot anchor unchanged. Seamless idle loop: the chibi girl breathes gently with a subtle chest and shoulder rise-and-fall, blinks naturally twice with soft eyes, tilts her head slightly to one side at 2 seconds and gently back upright at 4.5 seconds, while her ahoge and fluffy cat tail sway softly. Both feet remain planted at the center with zero drift. Stay fully inside the frame with generous green margin. Smoothly return to the exact resting standing pose of the end frame. Silent, no dialogue, no lip movement, no sound effects.
+```
+
+### 02. `02_thinking__chin_pose`（歪头思考｜推荐 `duration: 5`）
+- **用途**：`thinking` 状态（纯演技无道具，极稳）
+- **Prompt（直接复制）**：
+```text
+Static locked-off tripod camera, fixed frame, zero pan, zero zoom. 2D traditional cel-shaded anime animation, clean outlines, flat lighting, no floor shadow. Solid uniform #00FF00 chroma key green screen background stays completely frozen. Keep the chibi character's exact design, proportions, heterochromatic eyes, and centered foot anchor unchanged. From 0 to 1 second, the chibi girl raises one small hand to tap a finger lightly against her chin and tilts her head thoughtfully. From 1 to 3.8 seconds, she holds the cute pondering pose, blinking slowly while looking slightly upward in concentration as her cat tail swishes slowly. From 3.8 to 5 seconds, she lowers her arm and straightens her head. Stay fully inside the frame with generous green margin. Smoothly return to the exact resting standing pose of the end frame. Silent, no dialogue, no lip movement, no sound effects.
+```
+
+### 03. `03_waiting__wave_friendly`（元气挥手呼唤｜推荐 `duration: 5`）
+- **用途**：`waiting_user` / `wake` 状态
+- **Prompt（直接复制）**：
+```text
+Static locked-off tripod camera, fixed frame, zero pan, zero zoom. 2D traditional cel-shaded anime animation, clean outlines, flat lighting, no floor shadow. Solid uniform #00FF00 chroma key green screen background stays completely frozen. Keep the chibi character's exact design, proportions, heterochromatic eyes, and centered foot anchor unchanged. From 0 to 1 second, the chibi girl brightens with an eager smile and raises one arm to wave toward the viewer. From 1 to 3.8 seconds, she waves her small hand cheerfully side to side in a friendly greeting, her cat ears twitching happily and her cat tail wagging gently while her feet stay planted in place. From 3.8 to 5 seconds, she lowers her arm smoothly. Stay fully inside the frame with generous green margin. Smoothly return to the exact resting standing pose of the end frame. Silent, no dialogue, no lip movement, no sound effects.
+```
+
+### 04. `04_celebrate__cheer_jump`（开心小跳欢呼｜推荐 `duration: 5`）
+- **用途**：`celebrate` / `celebrate_big` 状态
+- **Prompt（直接复制）**：
+```text
+Static locked-off tripod camera, fixed frame, zero pan, zero zoom. 2D traditional cel-shaded anime animation, clean outlines, flat lighting, no floor shadow. Solid uniform #00FF00 chroma key green screen background stays completely frozen. Keep the chibi character's exact design, proportions, heterochromatic eyes, and centered foot anchor unchanged. From 0 to 0.8 seconds, the chibi girl bends her knees slightly in joyful anticipation. From 0.8 to 3.2 seconds, she does a light, modest happy hop straight up in place, raising both small arms upward in cheer with joyful closed-eye happy smile and lively bouncing hair and cat tail—keeping her ahoge and fingertips well below the top edge. From 3.2 to 5 seconds, she lands softly on the exact same spot, opens her eyes smiling, and lowers both arms. Stay fully inside the frame with generous green margin. Smoothly return to the exact resting standing pose of the end frame. Silent, no dialogue, no lip movement, no sound effects.
+```
+
+### 05. `05_error__flustered_sigh`（慌张捂脸/扶额叹气｜推荐 `duration: 5`）
+- **用途**：`error` 状态（无特效无文字，纯情绪表演）
+- **Prompt（直接复制）**：
+```text
+Static locked-off tripod camera, fixed frame, zero pan, zero zoom. 2D traditional cel-shaded anime animation, clean outlines, flat lighting, no floor shadow. Solid uniform #00FF00 chroma key green screen background stays completely frozen. Keep the chibi character's exact design, proportions, heterochromatic eyes, and centered foot anchor unchanged. From 0 to 1 second, the chibi girl looks startled and flustered, raising both small hands to press gently against her cheeks with worried wide eyes and drooping cat ears. From 1 to 3.6 seconds, she shakes her head slightly side to side in cute panic and lets her shoulders slump in a tiny tired sigh, her cat tail drooping gently. From 3.6 to 5 seconds, she steadies herself, lifts her posture, and lowers both hands. Stay fully inside the frame with generous green margin. Smoothly return to the exact resting standing pose of the end frame. Silent, no dialogue, no lip movement, no sound effects.
+```
+
+### 06. `06_petted__shy_happy`（摸头害羞甜笑｜推荐 `duration: 5`）
+- **用途**：`petted` 摸头交互
+- **Prompt（直接复制）**：
+```text
+Static locked-off tripod camera, fixed frame, zero pan, zero zoom. 2D traditional cel-shaded anime animation, clean outlines, flat lighting, no floor shadow. Solid uniform #00FF00 chroma key green screen background stays completely frozen. Keep the chibi character's exact design, proportions, heterochromatic eyes, and centered foot anchor unchanged. From 0 to 1 second, soft pink blush blooms on the chibi girl's cheeks as she closes her eyes into happy curved arcs and tucks her shoulders slightly. From 1 to 3.8 seconds, she clasps both small hands happily near her chest and sways gently left and right in bashful delight, her cat ears flattening slightly in comfort and her cat tail wagging happily. From 3.8 to 5 seconds, she opens her eyes and relaxes her arms back down. Stay fully inside the frame with generous green margin. Smoothly return to the exact resting standing pose of the end frame. Silent, no dialogue, no lip movement, no sound effects.
+```
+
+### 07. `07_poked__startled_look`（轻戳一激灵｜推荐 `duration: 4`）
+- **用途**：`poked` 单击戳一戳交互
+- **Prompt（直接复制）**：
+```text
+Static locked-off tripod camera, fixed frame, zero pan, zero zoom. 2D traditional cel-shaded anime animation, clean outlines, flat lighting, no floor shadow. Solid uniform #00FF00 chroma key green screen background stays completely frozen. Keep the chibi character's exact design, proportions, heterochromatic eyes, and centered foot anchor unchanged. From 0 to 0.7 seconds, the chibi girl reacts to a gentle poke with a quick cute startle: her shoulders pop up slightly, her eyes widen in brief surprise, her cat ears perk straight up, and her ahoge flicks. From 0.7 to 2.8 seconds, she blinks twice with a curious playful look toward the viewer and gives a tiny twitch of her cat tail. From 2.8 to 4 seconds, her expression softens back into a calm smile. Stay fully inside the frame with generous green margin. Smoothly return to the exact resting standing pose of the end frame. Silent, no dialogue, no lip movement, no sound effects.
+```
+
+### 08. `08_angry__pout_stomp`（连戳傲娇叉腰跺脚｜推荐 `duration: 5`）
+- **用途**：`angry` / `poked_many` 连戳生气交互
+- **Prompt（直接复制）**：
+```text
+Static locked-off tripod camera, fixed frame, zero pan, zero zoom. 2D traditional cel-shaded anime animation, clean outlines, flat lighting, no floor shadow. Solid uniform #00FF00 chroma key green screen background stays completely frozen. Keep the chibi character's exact design, proportions, heterochromatic eyes, and centered foot anchor unchanged. From 0 to 1 second, the chibi girl puffs her cheeks into a cute pout, furrows her brows, and puts both small hands firmly on her hips. From 1 to 3.5 seconds, she gives one brisk little stomp in place with her right foot and turns her head slightly aside with a haughty hmph expression while her cat tail swishes briskly—body staying centered in place with zero lateral drift. From 3.5 to 5 seconds, she turns her head back forward, relaxes her cheeks, and lowers her hands. Stay fully inside the frame with generous green margin. Smoothly return to the exact resting standing pose of the end frame. Silent, no dialogue, no lip movement, no sound effects.
+```
+
+### 09. `09_idle__stretch_yawn`（大伸懒腰打哈欠｜推荐 `duration: 6`）
+- **用途**：`stretch` / `yawn` 待机小动作
+- **Prompt（直接复制）**：
+```text
+Static locked-off tripod camera, fixed frame, zero pan, zero zoom. 2D traditional cel-shaded anime animation, clean outlines, flat lighting, no floor shadow. Solid uniform #00FF00 chroma key green screen background stays completely frozen. Keep the chibi character's exact design, proportions, heterochromatic eyes, and centered foot anchor unchanged. From 0 to 1.5 seconds, the chibi girl slowly raises both small arms overhead to stretch comfortably. From 1.5 to 4.2 seconds, she holds a cozy full-body stretch with eyes gently closed and a cute little yawn, arching slightly while keeping her fingertips and ahoge well inside the upper green margin, her cat tail curling softly. From 4.2 to 6 seconds, she lowers both arms, blinks awake softly, and settles back into place. Stay fully inside the frame with generous green margin. Smoothly return to the exact resting standing pose of the end frame. Silent, no dialogue, no lip movement, no sound effects.
+```
+
+### 10. `10_idle__twirl_360`（拎裙原地轻盈转圈｜推荐 `duration: 6`）
+- **用途**：招牌待机彩蛋动作
+- **Prompt（直接复制）**：
+```text
+Static locked-off tripod camera, fixed frame, zero pan, zero zoom. 2D traditional cel-shaded anime animation, clean outlines, flat lighting, no floor shadow. Solid uniform #00FF00 chroma key green screen background stays completely frozen. Keep the chibi character's exact design, proportions, heterochromatic eyes, and centered foot anchor unchanged. From 0 to 1 second, the chibi girl playfully pinches the sides of her skirt with a bright smile. From 1 to 4.5 seconds, she performs one smooth, graceful 360-degree spin strictly in place around her center foot axis, her wavy blue-to-purple hair, skirt frills, and fluffy cat tail flaring gently with the rotation, zero horizontal drift. From 4.5 to 6 seconds, she faces front again, releases her skirt gently, and settles with a happy wink-and-smile. Stay fully inside the frame with generous green margin. Smoothly return to the exact resting standing pose of the end frame. Silent, no dialogue, no lip movement, no sound effects.
+```
