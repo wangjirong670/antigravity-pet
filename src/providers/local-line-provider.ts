@@ -67,10 +67,17 @@ export class LocalLineProvider implements LineProvider {
       candidates = candidates.filter((line) => line.safe && !line.text.includes('{tool}'));
     }
 
-    if (ctx.group === 'idle_action' && ctx.action) {
-      const actionFiltered = candidates.filter((line) => line.action === ctx.action);
-      if (actionFiltered.length > 0) {
-        candidates = actionFiltered;
+    if (ctx.durationMs === undefined) {
+      const noDuration = candidates.filter((line) => !line.text.includes('{duration}'));
+      if (noDuration.length > 0) {
+        candidates = noDuration;
+      }
+    }
+
+    if (ctx.clipId) {
+      const clipFiltered = candidates.filter((line) => line.clip === ctx.clipId);
+      if (clipFiltered.length > 0) {
+        candidates = clipFiltered;
       }
     }
 

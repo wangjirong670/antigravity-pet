@@ -81,12 +81,22 @@ async function bootstrap(): Promise<void> {
     rotation: 0
   };
 
+  function positionBubble(): void {
+    const stageH = stageEl.clientHeight || window.innerHeight;
+    const { headBox } = getLogicalBoxes(animationManifest, currentVisual.clip?.clipId);
+    const headTopY = currentLayout.canvasTop + headBox.y * currentLayout.scale;
+    const bubbleH = bubbleEl.offsetHeight || 36;
+    const targetBottomY = Math.max(6 + bubbleH, headTopY - 12);
+    bubbleEl.style.bottom = `${Math.round(stageH - targetBottomY)}px`;
+  }
+
   function syncViewportSize(): void {
     const w = stageEl.clientWidth || window.innerWidth;
     const h = stageEl.clientHeight || window.innerHeight;
     effects.resize(w, h, window.devicePixelRatio || 1);
     currentLayout = computeStageLayout(w, h, getActiveLogicalGroundY());
     mediaStage.applyLayout(currentLayout, currentMotion);
+    positionBubble();
   }
 
   function handleClipEvent(event: PetClipEventReport): void {
@@ -207,6 +217,7 @@ async function bootstrap(): Promise<void> {
   window.petApi.onBubbleShow((bubble: BubbleMessage) => {
     if (externallyPaused) return;
     bubbleEl.textContent = bubble.text;
+    positionBubble();
     bubbleEl.classList.remove('hidden');
     if (bubbleTimer !== null) window.clearTimeout(bubbleTimer);
     bubbleTimer = window.setTimeout(() => {

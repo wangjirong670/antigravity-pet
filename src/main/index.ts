@@ -95,7 +95,7 @@ const DEMO_ACTION_GROUPS: Array<DemoActionItem | 'separator'> = [
   { label: '小动作 · 小猫踩奶', clipId: '03_action__cat_knead', bubbleGroup: 'idle_action' },
   { label: '小动作 · 乖巧偷偷瞄', clipId: '03_action__sneaky_peek', bubbleGroup: 'idle_action' },
   { label: '小动作 · 抱胸歪头好奇', clipId: '03_action__curious_tilt', bubbleGroup: 'idle_action' },
-  { label: '小动作 · 元气惊喜加油', clipId: '03_action__excited_pump', bubbleGroup: 'celebrate' },
+  { label: '小动作 · 元气惊喜加油', clipId: '03_action__excited_pump', bubbleGroup: 'idle_action' },
   { label: '小动作 · 两眼放光鼓掌', clipId: '03_action__sparkle_clap', bubbleGroup: 'celebrate_big' },
   { label: '小动作 · 擦汗松口气', clipId: '03_action__wipe_brow', bubbleGroup: 'idle_action' },
   { label: '小动作 · 抱臂歪头思索', clipId: '03_action__armfold_think', bubbleGroup: 'thinking' },
@@ -436,8 +436,8 @@ app.whenReady().then(async () => {
   const stateMachine = new PetStateMachine(Date.now(), {
     sleepAfterMs: initialConfig.sleepAfterMs,
     clipFallbackGraceMs: 2500,
-    onIdleClip: () => {
-      emitTrigger({ group: 'idle_action' });
+    onIdleClip: (clipId) => {
+      emitTrigger({ group: 'idle_action', clipId });
     },
     onWake: () => {
       emitTrigger({ group: 'wake' });
@@ -689,7 +689,7 @@ app.whenReady().then(async () => {
               ? stateMachine.enterSleep()
               : stateMachine.setManualClip(item.clipId, item.label);
           pushVisual(withProcessStatus(snap));
-          emitTrigger({ group: item.bubbleGroup, force: true });
+          emitTrigger({ group: item.bubbleGroup, clipId: item.clipId, force: true });
         }
       };
     });

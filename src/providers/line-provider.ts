@@ -1,4 +1,4 @@
-import type { ExprId, IdleActionId, PersonaGroup } from '@shared/types';
+import type { AnimationId, ExprId, PersonaGroup } from '@shared/types';
 
 export interface LineContext {
   group: PersonaGroup;
@@ -6,7 +6,7 @@ export interface LineContext {
   toolName?: string;
   durationMs?: number;
   now?: Date;
-  action?: IdleActionId;
+  clipId?: AnimationId;
   streamSafeMode: boolean;
 }
 

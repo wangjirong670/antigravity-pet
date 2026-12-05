@@ -1,12 +1,12 @@
 import { DEFAULT_TIMINGS } from '@shared/constants';
-import type { BubbleMessage, IdleActionId, PersonaGroup } from '@shared/types';
+import type { AnimationId, BubbleMessage, PersonaGroup } from '@shared/types';
 import type { LineProvider } from '@providers/line-provider';
 
 export interface BubbleTrigger {
   group: PersonaGroup;
   toolName?: string;
   durationMs?: number;
-  action?: IdleActionId;
+  clipId?: AnimationId;
   force?: boolean;
 }
 
@@ -35,10 +35,7 @@ const HIGH_PRIORITY_GROUPS = new Set<PersonaGroup>([
   'celebrate',
   'celebrate_big',
   'poked',
-  'poked_many',
   'angry',
-  'petted',
-  'dragged',
   'wake',
   'greeting',
   'connected'
@@ -111,7 +108,7 @@ export class BubbleScheduler {
       userRef: this.userRef,
       toolName: trigger.toolName,
       durationMs: trigger.durationMs,
-      action: trigger.action,
+      clipId: trigger.clipId,
       now: new Date(now),
       streamSafeMode: this.streamSafeMode
     });

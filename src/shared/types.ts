@@ -16,8 +16,6 @@ export type PetState =
 
 export type InteractionState = 'poked' | 'angry';
 
-export type IdleActionId = 'stretch' | 'yawn' | 'tail' | 'star_toss' | 'sit';
-
 export type AnimationId =
   | '01_idle__stand_loop'
   | '02_sleep__01_doze_off'
@@ -109,10 +107,7 @@ export type PersonaGroup =
   | 'sleep'
   | 'wake'
   | 'poked'
-  | 'poked_many'
   | 'angry'
-  | 'petted'
-  | 'dragged'
   | 'idle_action';
 
 export type TimeSlot = 'morning' | 'noon' | 'afternoon' | 'evening' | 'late_night';
@@ -261,7 +256,7 @@ export interface PersonaLine {
   safe: boolean;
   expr?: ExprId;
   time?: TimeSlot;
-  action?: IdleActionId;
+  clip?: AnimationId;
   weight?: number;
 }
 
