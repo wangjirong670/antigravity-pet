@@ -1,19 +1,11 @@
-import type { AnimationId, AppConfig, IdleActionId, PetState, SizePreset } from './types';
+import type { AnimationId, AppConfig, PetState, SizePreset } from './types';
 
 export const DEFAULT_PORT = 47821;
 
 export const LOGICAL_CANVAS = {
   width: 1024,
-  height: 1280,
-  legacyWidth: 768,
-  legacyHeight: 1024,
-  insetLeft: 128,
-  insetTop: 160,
-  insetRight: 128,
-  insetBottom: 96
+  height: 1280
 } as const;
-
-export const SPRITE_FORMAT_PRIORITY = ['webm', 'webp', 'png'] as const;
 
 export const SIZE_PRESETS: Record<SizePreset, number> = {
   small: 160,
@@ -42,33 +34,20 @@ export const DEFAULT_TIMINGS = {
   celebrateMs: 4000,
   celebrateBigTurnThresholdMs: 180_000,
   errorMs: 6000,
-  wakeMs: 6000,
   sleepAfterMs: 600_000,
   sleepMidThresholdMs: 3000,
   waitingMaybeTimeoutMs: 15_000,
   waitingRepeatMinMs: 10_000,
   waitingRepeatMaxMs: 15_000,
-  cycleStickyHoldMs: 7000,
   bubbleMinGapMs: 8000,
   sameToolBubbleCooldownMs: 20_000,
   sessionStaleMs: 180_000,
   idleActionMinMs: 30_000,
   idleActionMaxMs: 90_000,
-  idleActionDurationMs: 4500,
   idleChatterMinMs: 180_000,
   idleChatterMaxMs: 480_000,
-  interactionOverrideMs: 2500,
-  pokeSettleMs: 650,
-  pokeComboResetMs: 4000
+  pokeSettleMs: 650
 } as const;
-
-export const IDLE_ACTIONS: readonly IdleActionId[] = [
-  'stretch',
-  'yawn',
-  'tail',
-  'star_toss',
-  'sit'
-] as const;
 
 export const IDLE_ANIMATION_POOL: readonly AnimationId[] = [
   '04_emote__shy_sway',

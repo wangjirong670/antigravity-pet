@@ -179,7 +179,6 @@ export class PetEffectsLayer {
   private dirty = false;
   private initialized = false;
   private prevState = '';
-  private prevInteraction = '';
   private sleepZTimer = 0;
   private alert: Particle | null = null;
 
@@ -239,22 +238,6 @@ export class PetEffectsLayer {
     this.active.pop();
   }
 
-  private burstHearts(a: EffectAnchors): void {
-    const count = 2 + Math.floor(Math.random() * 2);
-    const spots = [
-      { x: a.headLeftX, y: a.headLeftY },
-      { x: a.headRightX, y: a.headRightY },
-      { x: a.headTopX, y: a.headTopY - 6 }
-    ];
-    for (let i = 0; i < count; i++) {
-      const s = spots[i % spots.length];
-      this.spawn('heart', s.x + (Math.random() - 0.5) * 8, s.y - 4 + (Math.random() - 0.5) * 6, {
-        ttl: 1.4 + Math.random() * 0.3,
-        baseScale: 0.8 + Math.random() * 0.35
-      });
-    }
-  }
-
   private burstStars(a: EffectAnchors, big: boolean): void {
     const count = big ? 9 : 6;
     for (let i = 0; i < count; i++) {
@@ -278,27 +261,20 @@ export class PetEffectsLayer {
   update(dtSec: number, snapshot: PetVisualSnapshot, a: EffectAnchors): void {
     const dt = Math.min(Math.max(dtSec, 0), 0.05);
     const state = snapshot.state;
-    const interaction = snapshot.interaction ?? '';
 
     if (!this.initialized) {
       this.initialized = true;
       this.sleepZTimer = 0.6;
-    } else {
-      if (interaction !== this.prevInteraction && interaction === 'petted') {
-        this.burstHearts(a);
-      }
-      if (state !== this.prevState) {
-        if (state === 'celebrate') this.burstStars(a, false);
-        else if (state === 'celebrate_big') this.burstStars(a, true);
-        else if (state === 'error') {
-          this.spawn('sweat', a.headRightX + 4, a.headRightY - 6, { ttl: 1.0 });
-        } else if (state === 'sleep') {
-          this.sleepZTimer = 0.6;
-        }
+    } else if (state !== this.prevState) {
+      if (state === 'celebrate') this.burstStars(a, false);
+      else if (state === 'celebrate_big') this.burstStars(a, true);
+      else if (state === 'error') {
+        this.spawn('sweat', a.headRightX + 4, a.headRightY - 6, { ttl: 1.0 });
+      } else if (state === 'sleep') {
+        this.sleepZTimer = 0.6;
       }
     }
     this.prevState = state;
-    this.prevInteraction = interaction;
 
     if (state === 'sleep') {
       this.sleepZTimer -= dt;

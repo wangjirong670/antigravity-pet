@@ -9,7 +9,6 @@ import type {
   ActiveClipDirective,
   AnimationId,
   ExprId,
-  IdleActionId,
   InteractionState,
   PetClipEventReport,
   PetState,
@@ -21,19 +20,13 @@ import type { AggregatedResult } from './session-aggregator';
 export interface StateMachineOptions {
   sleepAfterMs?: number;
   sleepMidThresholdMs?: number;
-  wakeMs?: number;
   idleActionMinMs?: number;
   idleActionMaxMs?: number;
-  idleActionDurationMs?: number;
-  interactionOverrideMs?: number;
   pokeSettleMs?: number;
-  pokeComboResetMs?: number;
-  cycleStickyHoldMs?: number;
   waitingRepeatMinMs?: number;
   waitingRepeatMaxMs?: number;
   clipFallbackGraceMs?: number;
   rng?: () => number;
-  onIdleAction?: (action: IdleActionId) => void;
   onIdleClip?: (clipId: AnimationId) => void;
   onWake?: () => void;
   onPokeSettled?: (interaction: 'poked' | 'angry') => void;
@@ -69,29 +62,6 @@ const STATE_VISUAL: Record<PetState, { pose: PoseId; expr: ExprId }> = {
   error: { pose: 'error', expr: 'panic' }
 };
 
-const POSE_TO_DEMO_CLIP: Record<PoseId, AnimationId> = {
-  idle: '01_idle__stand_loop',
-  wake: '02_sleep__02_wake_stretch',
-  thinking: '03_action__armfold_think',
-  coding: '03_action__cat_knead',
-  running: '03_action__confirm_cheer',
-  reading: '03_action__sneaky_peek',
-  searching: '03_action__visor_search',
-  waiting_user: '04_emote__wave_hello',
-  error: '04_emote__flustered_sigh',
-  celebrate: '04_emote__cheer_jump',
-  smug: '03_action__sparkle_clap',
-  sleep: '02_sleep__01_doze_off',
-  dangle: '01_idle__stand_loop',
-  stretch: '02_sleep__02_wake_stretch',
-  yawn: '02_sleep__01_doze_off',
-  tail: '04_emote__shy_sway',
-  star_toss: '03_action__sparkle_clap',
-  sit: '03_action__sneaky_peek',
-  angry: '04_emote__pout_stomp',
-  heart: '04_emote__shy_sway'
-};
-
 const CLIP_TO_VISUAL: Record<AnimationId, { pose: PoseId; expr: ExprId }> = {
   '01_idle__stand_loop': { pose: 'idle', expr: 'smile' },
   '02_sleep__01_doze_off': { pose: 'sleep', expr: 'closed' },
@@ -124,7 +94,6 @@ export class PetStateMachine {
   private waitingRepeatMaxMs: number;
   private clipFallbackGraceMs: number;
   private rng: () => number;
-  private onIdleAction?: (action: IdleActionId) => void;
   private onIdleClip?: (clipId: AnimationId) => void;
   private onWake?: () => void;
   private onPokeSettled?: (interaction: 'poked' | 'angry') => void;
@@ -164,9 +133,6 @@ export class PetStateMachine {
     expr: ExprId;
     label: string;
     until: number;
-    queue?: AnimationId[];
-    remainingLoops?: number;
-    loopRepeatCount?: number;
   } | null = null;
 
   private snapshot: PetVisualSnapshot;
@@ -181,7 +147,6 @@ export class PetStateMachine {
     this.waitingRepeatMaxMs = options.waitingRepeatMaxMs ?? DEFAULT_TIMINGS.waitingRepeatMaxMs;
     this.clipFallbackGraceMs = options.clipFallbackGraceMs ?? 0;
     this.rng = options.rng ?? Math.random;
-    this.onIdleAction = options.onIdleAction;
     this.onIdleClip = options.onIdleClip;
     this.onWake = options.onWake;
     this.onPokeSettled = options.onPokeSettled;
@@ -246,8 +211,12 @@ export class PetStateMachine {
       this.pendingResult = aggregated.state;
     }
 
-    // Wake up if sleeping and real activity arrived
-    if (aggregated.state !== 'idle' && (this.phase === 'sleep_holding' || this.phase === 'sleep_enter')) {
+    // Wake up if sleeping and a new active Hook state just began
+    if (
+      aggregated.state !== 'idle' &&
+      aggregated.state !== prevState &&
+      (this.phase === 'sleep_holding' || this.phase === 'sleep_enter')
+    ) {
       this.wakeFromSleep(now);
       return this.recompute(now);
     }
@@ -276,17 +245,33 @@ export class PetStateMachine {
     return this.recompute(now);
   }
 
+  enterSleep(now = Date.now()): PetVisualSnapshot {
+    this.manualOverride = null;
+    this.pendingPokeCount = 0;
+    this.pokeSettleAt = 0;
+    this.pendingPokeInteraction = null;
+    this.activePokeInteraction = undefined;
+    this.activeWaitingKind = null;
+
+    if (this.phase === 'sleep_enter' || this.phase === 'sleep_holding') {
+      return this.recompute(now);
+    }
+
+    this.enterClip('sleep_enter', '02_sleep__01_doze_off', now);
+    return this.recompute(now);
+  }
+
   setManualClip(
     clipId: AnimationId,
     label: string,
     now = Date.now(),
     durationMs?: number
   ): PetVisualSnapshot {
-    const defaultDur = ANIMATION_IS_LOOP[clipId]
-      ? 8000
-      : clipId === '02_sleep__01_doze_off'
-        ? ANIMATION_DURATIONS_MS[clipId] + 2000
-        : ANIMATION_DURATIONS_MS[clipId];
+    if (clipId === '02_sleep__01_doze_off' && durationMs === undefined) {
+      return this.enterSleep(now);
+    }
+
+    const defaultDur = ANIMATION_IS_LOOP[clipId] ? 8000 : ANIMATION_DURATIONS_MS[clipId];
     const effectiveDur = durationMs ?? defaultDur;
     const visual = CLIP_TO_VISUAL[clipId];
 
@@ -307,95 +292,15 @@ export class PetStateMachine {
     return this.recompute(now);
   }
 
-  setManualSequence(
-    clips: AnimationId[],
-    label: string,
-    now = Date.now(),
-    loopRepeatCount = 2
-  ): PetVisualSnapshot {
-    if (clips.length === 0) {
-      return this.getSnapshot();
-    }
-    const [first, ...rest] = clips;
-    const repeatCount = Math.max(1, loopRepeatCount);
-    const stepDur = (id: AnimationId) =>
-      ANIMATION_IS_LOOP[id]
-        ? ANIMATION_DURATIONS_MS[id] * repeatCount
-        : ANIMATION_DURATIONS_MS[id];
-    const firstDur = stepDur(first);
-    const visual = CLIP_TO_VISUAL[first];
-
-    this.manualOverride = {
-      clipId: first,
-      pose: visual.pose,
-      expr: visual.expr,
-      label,
-      until: now + firstDur + this.clipFallbackGraceMs,
-      queue: rest.length > 0 ? [...rest] : undefined,
-      remainingLoops: ANIMATION_IS_LOOP[first] ? repeatCount : undefined,
-      loopRepeatCount: repeatCount
-    };
-    this.lastActivityAt = now;
-    this.pendingPokeCount = 0;
-    this.pokeSettleAt = 0;
-    this.pendingPokeInteraction = null;
-    this.activePokeInteraction = undefined;
-
-    this.enterClip('manual_demo', first, now, 'cut', firstDur);
-    return this.recompute(now);
-  }
-
-  setManualPose(
-    pose: PoseId,
-    expr: ExprId,
-    label: string,
-    now = Date.now(),
-    durationMs = DEFAULT_TIMINGS.idleActionDurationMs
-  ): PetVisualSnapshot {
-    const clipId = POSE_TO_DEMO_CLIP[pose] ?? '01_idle__stand_loop';
-    this.manualOverride = {
-      clipId,
-      pose,
-      expr,
-      label,
-      until: now + durationMs
-    };
-    this.lastActivityAt = now;
-    this.pendingPokeCount = 0;
-    this.pokeSettleAt = 0;
-    this.pendingPokeInteraction = null;
-    this.activePokeInteraction = undefined;
-
-    this.enterClip('manual_demo', clipId, now, 'cut', durationMs);
-    return this.recompute(now);
-  }
-
-  clearManualPose(now = Date.now()): PetVisualSnapshot {
-    this.manualOverride = null;
-    if (this.phase === 'manual_demo') {
-      this.resolveNextFromStand(now);
-    }
-    return this.recompute(now);
-  }
-
-  getManualPose(): { pose: PoseId; expr: ExprId; label: string; until: number; clipId?: AnimationId } | null {
+  getManualOverride(): { pose: PoseId; expr: ExprId; label: string; until: number; clipId: AnimationId } | null {
     return this.manualOverride;
   }
 
   handleInteraction(
-    type: 'poke' | 'pet' | 'drag_start' | 'drag_end',
+    type: 'poke' | 'drag_start' | 'drag_end',
     now = Date.now()
   ): { snapshot: PetVisualSnapshot; interaction: InteractionState | null; wokeFromSleep: boolean } {
-    // D-group decision: petted trigger deleted
-    if (type === 'pet') {
-      return {
-        snapshot: this.getSnapshot(),
-        interaction: null,
-        wokeFromSleep: false
-      };
-    }
-
-    // D-group decision: dragged sprite switch deleted (window moves freely while keeping animation)
+    // Drag moves window freely without interrupting active animations or waking sleep
     if (type === 'drag_start' || type === 'drag_end') {
       this.lastActivityAt = now;
       return {
@@ -447,34 +352,19 @@ export class PetStateMachine {
     }
 
     if (report.type === 'loop_boundary') {
-      if (this.phase === 'manual_demo' && this.manualOverride) {
-        if (this.manualOverride.remainingLoops !== undefined) {
-          this.manualOverride.remainingLoops -= 1;
-          if (this.manualOverride.remainingLoops <= 0) {
-            this.advanceManualDemo(now);
-          } else {
-            // Extend fallback deadline by one full loop so renderer-driven loop boundary wins
-            this.manualOverride.until =
-              now +
-              ANIMATION_DURATIONS_MS[this.activeClip.clipId] * this.manualOverride.remainingLoops +
-              this.clipFallbackGraceMs;
-          }
-        } else if (now + 200 >= this.manualOverride.until - this.clipFallbackGraceMs) {
-          this.advanceManualDemo(now);
-        }
+      if (
+        this.phase === 'manual_demo' &&
+        this.manualOverride &&
+        now + 200 >= this.manualOverride.until - this.clipFallbackGraceMs
+      ) {
+        this.finishManualDemo(now);
       }
       return this.recompute(now);
     }
 
     // Non-looping clip completed
-    if (this.phase === 'manual_demo') {
-      if (this.manualOverride?.queue && this.manualOverride.queue.length > 0) {
-        this.advanceManualDemo(now);
-        return this.recompute(now);
-      }
-      if (this.activeClip.holdLastFrame) {
-        return this.recompute(now);
-      }
+    if (this.phase === 'manual_demo' && this.activeClip.holdLastFrame) {
+      return this.recompute(now);
     }
     this.onActiveClipCompleted(now);
     return this.recompute(now);
@@ -497,10 +387,10 @@ export class PetStateMachine {
       }
     }
 
-    // 2. Manual demo expiry / sequence advance
+    // 2. Manual demo expiry
     if (this.manualOverride && now >= this.manualOverride.until) {
       if (this.phase === 'manual_demo') {
-        this.advanceManualDemo(now);
+        this.finishManualDemo(now);
       } else {
         this.manualOverride = null;
       }
@@ -533,7 +423,6 @@ export class PetStateMachine {
             now + ANIMATION_DURATIONS_MS[clipId] + this.randomRange(this.idleActionMinMs, this.idleActionMaxMs);
           this.enterClip('idle_random_oneshot', clipId, now);
           this.onIdleClip?.(clipId);
-          this.onIdleAction?.('tail');
         }
       }
     }
@@ -610,7 +499,7 @@ export class PetStateMachine {
     }
 
     if (finishedPhase === 'manual_demo') {
-      this.advanceManualDemo(now);
+      this.finishManualDemo(now);
       return;
     }
 
@@ -618,29 +507,7 @@ export class PetStateMachine {
     this.resolveNextFromStand(now);
   }
 
-  private advanceManualDemo(now: number): void {
-    const queue = this.manualOverride?.queue;
-    if (this.manualOverride && queue && queue.length > 0) {
-      const [nextClip, ...rest] = queue;
-      const repeatCount = this.manualOverride.loopRepeatCount ?? 2;
-      const isLoop = ANIMATION_IS_LOOP[nextClip];
-      const nextDur = isLoop
-        ? ANIMATION_DURATIONS_MS[nextClip] * repeatCount
-        : ANIMATION_DURATIONS_MS[nextClip];
-      const visual = CLIP_TO_VISUAL[nextClip];
-      this.manualOverride = {
-        clipId: nextClip,
-        pose: visual.pose,
-        expr: visual.expr,
-        label: this.manualOverride.label,
-        until: now + nextDur + this.clipFallbackGraceMs,
-        queue: rest.length > 0 ? rest : undefined,
-        remainingLoops: isLoop ? repeatCount : undefined,
-        loopRepeatCount: repeatCount
-      };
-      this.enterClip('manual_demo', nextClip, now, 'cut', nextDur);
-      return;
-    }
+  private finishManualDemo(now: number): void {
     this.manualOverride = null;
     this.resolveNextFromStand(now);
   }
@@ -782,7 +649,9 @@ export class PetStateMachine {
     }
 
     let tooltipText = this.lastAggregated.tooltipText;
-    if (this.manualOverride && this.phase === 'manual_demo') {
+    if (this.phase === 'sleep_enter' || this.phase === 'sleep_holding') {
+      tooltipText = '打盹中 · 戳一下叫醒';
+    } else if (this.manualOverride && this.phase === 'manual_demo') {
       pose = this.manualOverride.pose;
       expr = this.manualOverride.expr;
       tooltipText = `展示动作：${this.manualOverride.label}`;

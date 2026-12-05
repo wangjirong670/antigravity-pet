@@ -14,7 +14,7 @@ export type PetState =
   | 'sleep'
   | 'wake';
 
-export type InteractionState = 'dragged' | 'petted' | 'poked' | 'poked_many' | 'angry';
+export type InteractionState = 'poked' | 'angry';
 
 export type IdleActionId = 'stretch' | 'yawn' | 'tail' | 'star_toss' | 'sit';
 
@@ -164,7 +164,6 @@ export interface PetVisualSnapshot {
   pose: PoseId;
   expr: ExprId;
   interaction?: InteractionState;
-  idleAction?: IdleActionId;
   clip?: ActiveClipDirective;
   isConnected: boolean;
   activeSessionCount: number;
@@ -188,15 +187,8 @@ export interface SpriteBox {
   height: number;
 }
 
-export interface SpritePoseMeta {
-  defaultExpr: ExprId;
-  blinkExpr: ExprId | null;
-  exprs: ExprId[];
-}
-
-export type SpriteAssetFormat = 'webm' | 'webp' | 'png';
-export type SpriteAssetSource = 'custom' | 'builtin';
-export type SpriteLayoutMode = 'full' | 'legacy-inset' | 'contain-height';
+export type AnimationAssetFormat = 'webm';
+export type AnimationAssetSource = 'custom' | 'builtin';
 
 export interface AnimationClipMeta {
   name: AnimationId;
@@ -242,45 +234,25 @@ export interface AnimationManifest {
   animations: AnimationClipMeta[];
 }
 
-export interface SpriteAssetCandidate {
+export interface AnimationAssetCandidate {
   file: string;
-  format: SpriteAssetFormat;
-  source: SpriteAssetSource;
+  format: AnimationAssetFormat;
+  source: AnimationAssetSource;
   mtimeMs: number;
   url: string;
-  layout?: SpriteLayoutMode;
 }
 
-export interface ResolvedSpriteAsset {
+export interface ResolvedAnimationAsset {
   key: string;
-  primary: SpriteAssetCandidate;
-  fallbacks: SpriteAssetCandidate[];
+  primary: AnimationAssetCandidate;
+  fallbacks: AnimationAssetCandidate[];
 }
 
 export interface PetAssetsUpdate {
-  manifest: SpriteManifest;
-  assets: Record<string, ResolvedSpriteAsset>;
-  animationManifest?: AnimationManifest | null;
-  animations?: Record<string, ResolvedSpriteAsset>;
+  animationManifest: AnimationManifest | null;
+  animations: Record<string, ResolvedAnimationAsset>;
   changedKeys?: string[];
   revision: number;
-}
-
-export interface SpriteEntry {
-  pose: PoseId;
-  expr: ExprId;
-  file: string;
-  layout?: SpriteLayoutMode;
-  bbox: SpriteBox;
-  headBox: SpriteBox;
-}
-
-export interface SpriteManifest {
-  version: number;
-  canvas: { width: number; height: number };
-  anchor: { x: number; groundY: number };
-  poses: Record<string, SpritePoseMeta>;
-  sprites: Record<string, SpriteEntry>;
 }
 
 export interface PersonaLine {
@@ -324,7 +296,7 @@ export interface AppConfig {
 }
 
 export interface PetInteractionReport {
-  type: 'poke' | 'pet' | 'drag_start' | 'drag_end' | 'double_click' | 'open_context_menu';
+  type: 'poke' | 'drag_start' | 'drag_end' | 'double_click' | 'open_context_menu';
   now?: number;
 }
 
@@ -345,10 +317,8 @@ export interface HooksStatusInfo {
 export interface PetInitialState {
   config: AppConfig;
   visual: PetVisualSnapshot;
-  manifest: SpriteManifest;
-  assets: Record<string, ResolvedSpriteAsset>;
-  animationManifest?: AnimationManifest | null;
-  animations?: Record<string, ResolvedSpriteAsset>;
+  animationManifest: AnimationManifest | null;
+  animations: Record<string, ResolvedAnimationAsset>;
   assetsRevision: number;
 }
 

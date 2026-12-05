@@ -25,12 +25,10 @@ import {
   type AppConfig,
   type BubbleMessage,
   type HookEventPayload,
-  type IdleActionId,
   type PersonaGroup,
   type PetClipEventReport,
   type PetInteractionReport,
-  type PetVisualSnapshot,
-  type SpriteManifest
+  type PetVisualSnapshot
 } from '@shared/types';
 import { LocalLineProvider } from '@providers/local-line-provider';
 import {
@@ -43,7 +41,7 @@ import {
 } from './app-icons';
 import {
   AssetLoader,
-  createSpriteAssetResponse,
+  createAssetResponse,
   parseAssetRequestUrl
 } from './asset-loader';
 import { syncAutoLaunch } from './auto-launch';
@@ -85,10 +83,8 @@ if (!gotSingleInstanceLock) {
 
 interface DemoActionItem {
   label: string;
-  clipId?: AnimationId;
-  sequence?: AnimationId[];
+  clipId: AnimationId;
   bubbleGroup: PersonaGroup;
-  idleAction?: IdleActionId;
 }
 
 const DEMO_ACTION_GROUPS: Array<DemoActionItem | 'separator'> = [
@@ -219,10 +215,9 @@ function createTrayIcon(badgeRgb: [number, number, number] | null): Electron.Nat
 
 function computeWindowSize(
   config: AppConfig,
-  manifest?: SpriteManifest,
   animManifest?: AnimationManifest | null
 ): PetWindowMetrics {
-  return computePetWindowMetrics(config, manifest, animManifest);
+  return computePetWindowMetrics(config, animManifest);
 }
 
 let petWindow: BrowserWindow | null = null;
@@ -395,8 +390,6 @@ app.whenReady().then(async () => {
   const configStore = new ConfigStore(path.join(userDataDir, 'config.json'));
   const assetLoader = new AssetLoader({ customDir: path.join(userDataDir, 'custom') });
 
-  let currentManifest = assetLoader.loadManifest();
-  let currentAssets = assetLoader.resolveAllSprites(currentManifest).assets;
   let currentAnimManifest = assetLoader.loadAnimationManifest();
   let currentAnimations = assetLoader.resolveAllAnimations(currentAnimManifest).animations;
   let assetsRevision = 1;
@@ -409,25 +402,16 @@ app.whenReady().then(async () => {
     if (!parsed) {
       return new Response('Bad Request', { status: 400 });
     }
-    const resolved =
-      parsed.collection === 'animations'
-        ? assetLoader.resolveAnimationPath(parsed.fileName, parsed.source)
-        : assetLoader.resolveSpritePath(parsed.fileName, parsed.source);
+    const resolved = assetLoader.resolveAnimationPath(parsed.fileName, parsed.source);
     if (!resolved || !fs.existsSync(resolved)) {
       return new Response('Not Found', { status: 404 });
     }
-    return createSpriteAssetResponse(resolved, request);
+    return createAssetResponse(resolved, request);
   });
 
-  stopAssetWatcher = assetLoader.watchSprites((update) => {
-    currentManifest = update.manifest;
-    currentAssets = update.assets;
-    if (update.animationManifest !== undefined) {
-      currentAnimManifest = update.animationManifest;
-    }
-    if (update.animations !== undefined) {
-      currentAnimations = update.animations;
-    }
+  stopAssetWatcher = assetLoader.watchAnimations((update) => {
+    currentAnimManifest = update.animationManifest;
+    currentAnimations = update.animations;
     assetsRevision = update.revision;
     if (petWindow && !petWindow.isDestroyed()) {
       petWindow.webContents.send(IPC_CHANNELS.PET_ASSETS_UPDATE, update);
@@ -472,7 +456,7 @@ app.whenReady().then(async () => {
   let hasReceivedHookEvent = false;
   let antigravityRunning = false;
   const withProcessStatus = (snapshot: PetVisualSnapshot): PetVisualSnapshot => {
-    if (hasReceivedHookEvent || (snapshot.state !== 'idle' && snapshot.state !== 'sleep')) return snapshot;
+    if (hasReceivedHookEvent || snapshot.state !== 'idle') return snapshot;
     return {
       ...snapshot,
       tooltipText: `待命中 · ${antigravityRunning ? 'Antigravity 运行中' : '未检测到 Antigravity'}`
@@ -530,7 +514,7 @@ app.whenReady().then(async () => {
   const createPetWindow = (emitGreeting: boolean) => {
     if (petWindow && !petWindow.isDestroyed()) return;
     const cfg = configStore.get();
-    const winSize = computeWindowSize(cfg, currentManifest, currentAnimManifest);
+    const winSize = computeWindowSize(cfg, currentAnimManifest);
     const startPos = lastPetPosition
       ? (() => {
           const d = screen.getDisplayMatching({
@@ -700,11 +684,12 @@ app.whenReady().then(async () => {
         label: item.label,
         click: () => {
           if (fullscreenPaused) return;
-          const snap = item.sequence
-            ? stateMachine.setManualSequence(item.sequence, item.label)
-            : stateMachine.setManualClip(item.clipId!, item.label);
-          pushVisual(snap);
-          emitTrigger({ group: item.bubbleGroup, action: item.idleAction, force: true });
+          const snap =
+            item.clipId === '02_sleep__01_doze_off'
+              ? stateMachine.enterSleep()
+              : stateMachine.setManualClip(item.clipId, item.label);
+          pushVisual(withProcessStatus(snap));
+          emitTrigger({ group: item.bubbleGroup, force: true });
         }
       };
     });
@@ -797,8 +782,6 @@ app.whenReady().then(async () => {
     getInitialState: () => ({
       config: configStore.get(),
       visual: withProcessStatus(stateMachine.getSnapshot()),
-      manifest: currentManifest,
-      assets: currentAssets,
       animationManifest: currentAnimManifest,
       animations: currentAnimations,
       assetsRevision
@@ -852,12 +835,11 @@ app.whenReady().then(async () => {
       }
       if (
         report.type === 'poke' ||
-        report.type === 'pet' ||
         report.type === 'drag_start' ||
         report.type === 'drag_end'
       ) {
         const res = stateMachine.handleInteraction(report.type, now);
-        pushVisual(res.snapshot);
+        pushVisual(withProcessStatus(res.snapshot));
         if (res.interaction) {
           emitTrigger({ group: res.interaction }, now);
         }
@@ -887,7 +869,7 @@ app.whenReady().then(async () => {
         }
       }
       if ((next.sizePreset !== prev.sizePreset || next.scale !== prev.scale) && petWindow && !petWindow.isDestroyed()) {
-        const nextSize = computeWindowSize(next, currentManifest, currentAnimManifest);
+        const nextSize = computeWindowSize(next, currentAnimManifest);
         resizePetWindow(petWindow, nextSize.width, nextSize.height, configStore);
       }
       tray?.setContextMenu(buildTrayMenu());
@@ -937,12 +919,12 @@ app.whenReady().then(async () => {
         }
       }
 
-      if (snapshot.state === 'idle' && !snapshot.idleAction && !snapshot.interaction && now >= nextIdleChatterAt) {
+      if (snapshot.state === 'idle' && !snapshot.interaction && now >= nextIdleChatterAt) {
         scheduleNextChatter(now);
         emitTrigger({ group: 'idle' }, now);
       }
 
-      const key = `${snapshot.state}|${snapshot.pose}|${snapshot.expr}|${snapshot.interaction ?? ''}|${snapshot.idleAction ?? ''}|${snapshot.clip?.clipId ?? ''}|${snapshot.clip?.instanceId ?? ''}|${snapshot.tooltipText}`;
+      const key = `${snapshot.state}|${snapshot.pose}|${snapshot.expr}|${snapshot.interaction ?? ''}|${snapshot.clip?.clipId ?? ''}|${snapshot.clip?.instanceId ?? ''}|${snapshot.tooltipText}`;
       if (key !== lastVisualKey) {
         lastVisualKey = key;
         pushVisual(withProcessStatus(snapshot));

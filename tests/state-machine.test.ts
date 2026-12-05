@@ -259,9 +259,7 @@ describe('SessionAggregator & PetStateMachine', () => {
     sm.tick(5060);
     expect(sm.getSnapshot().clip?.clipId).toBe('01_idle__stand_loop');
 
-    // Pet & drag do NOT switch poses
-    expect(sm.handleInteraction('pet', 5100).interaction).toBeNull();
-    expect(sm.getSnapshot().clip?.clipId).toBe('01_idle__stand_loop');
+    // Drag does NOT switch poses
     sm.handleInteraction('drag_start', 5200);
     expect(sm.getSnapshot().pose).not.toBe('dangle');
     expect(sm.getSnapshot().clip?.clipId).toBe('01_idle__stand_loop');
@@ -330,7 +328,50 @@ describe('SessionAggregator & PetStateMachine', () => {
     }
   });
 
-  it('supports timed manual demo clip/pose override and auto-recovers to idle or hook activity', () => {
+  it('keeps manual sleep holding indefinitely until poked or new hook activity arrives', () => {
+    const sm = new PetStateMachine(0, { clipFallbackGraceMs: 2500 });
+
+    // Even if an idle-parked coding hook is active, periodic tick-loop setAggregated must NOT wake manual sleep
+    const codingAgg = { state: 'coding' as const, isConnected: true, activeSessionCount: 1, tooltipText: '写代码中' };
+    sm.setAggregated(codingAgg, 1000);
+
+    // Triggering sleep via enterSleep or setManualClip('02_sleep__01_doze_off') enters real sleep_enter
+    const sleepStart = sm.enterSleep(2000);
+    expect(sleepStart.state).toBe('sleep');
+    expect(sleepStart.clip?.clipId).toBe('02_sleep__01_doze_off');
+    expect(sleepStart.clip?.holdLastFrame).toBe(true);
+    expect(sleepStart.tooltipText).toContain('打盹');
+    const sleepInst = sleepStart.clip!.instanceId;
+
+    // Renderer reports ended after ~5s -> transitions to sleep_holding keeping the exact same instanceId
+    sm.handleClipEvent({
+      type: 'ended',
+      clipId: '02_sleep__01_doze_off',
+      instanceId: sleepInst,
+      now: 7000
+    });
+
+    // Repeated 200ms poll setAggregated with unchanged state & 10 minutes passing must NOT revert to idle!
+    for (const t of [7200, 9000, 15_000, 60_000, 607_000]) {
+      sm.setAggregated(codingAgg, t);
+      sm.tick(t);
+      expect(sm.getSnapshot().state).toBe('sleep');
+      expect(sm.getSnapshot().clip?.clipId).toBe('02_sleep__01_doze_off');
+      expect(sm.getSnapshot().clip?.instanceId).toBe(sleepInst);
+    }
+
+    // Calling setManualClip('02_sleep__01_doze_off') while already sleeping does not restart clip
+    sm.setManualClip('02_sleep__01_doze_off', '睡眠', 608_000);
+    expect(sm.getSnapshot().clip?.instanceId).toBe(sleepInst);
+
+    // Poking wakes cleanly with wake_stretch
+    const woke = sm.handleInteraction('poke', 610_000);
+    expect(woke.wokeFromSleep).toBe(true);
+    expect(woke.snapshot.state).toBe('wake');
+    expect(woke.snapshot.clip?.clipId).toBe('02_sleep__02_wake_stretch');
+  });
+
+  it('supports timed manual demo clip override and auto-recovers to idle or hook activity', () => {
     const sm = new PetStateMachine(0);
     const demo = sm.setManualClip('03_action__cat_knead', '小猫踩奶', 1000, 5000);
     expect(demo.clip?.clipId).toBe('03_action__cat_knead');
@@ -338,90 +379,30 @@ describe('SessionAggregator & PetStateMachine', () => {
 
     expect(sm.tick(5999).clip?.clipId).toBe('03_action__cat_knead');
     const expired = sm.tick(6000);
-    expect(sm.getManualPose()).toBeNull();
+    expect(sm.getManualOverride()).toBeNull();
     expect(expired.clip?.clipId).toBe('01_idle__stand_loop');
 
-    sm.setManualPose('heart', 'shy', '害羞开心撒娇', 8000, 4500);
+    sm.setManualClip('04_emote__shy_sway', '害羞开心撒娇', 8000, 4500);
     const back = sm.notifyHookActivity(9000);
-    expect(sm.getManualPose()).toBeNull();
+    expect(sm.getManualOverride()).toBeNull();
     expect(back.pose).toBe('idle');
-
-    // Chained manual sequence (excited_pump -> idle loop x2 -> wipe_brow -> idle)
-    const seqStart = sm.setManualSequence(
-      [
-        '03_action__excited_pump',
-        '01_idle__stand_loop',
-        '03_action__wipe_brow'
-      ],
-      '展示序列',
-      10_000
-    );
-    expect(seqStart.clip?.clipId).toBe('03_action__excited_pump');
-    sm.tick(13_960);
-    expect(sm.getSnapshot().clip?.clipId).toBe('01_idle__stand_loop');
-    sm.tick(19_920); // still in 2nd loop cycle
-    expect(sm.getSnapshot().clip?.clipId).toBe('01_idle__stand_loop');
-    sm.tick(25_880); // 2 cycles done -> wipe_brow
-    expect(sm.getSnapshot().clip?.clipId).toBe('03_action__wipe_brow');
-    sm.tick(29_840); // wipe_brow done -> idle
-    expect(sm.getSnapshot().clip?.clipId).toBe('01_idle__stand_loop');
-    expect(sm.getManualPose()).toBeNull();
   });
 
-  it('waits for renderer ended/loop_boundary events on manual sequences before fallback grace expires', () => {
+  it('waits for renderer ended event on manual clip before fallback grace expires', () => {
     const sm = new PetStateMachine(0, { clipFallbackGraceMs: 2500 });
-    sm.setManualSequence(
-      [
-        '03_action__curious_tilt',
-        '01_idle__stand_loop',
-        '03_action__sparkle_clap'
-      ],
-      '序列展示',
-      1000,
-      2
-    );
+    sm.setManualClip('03_action__curious_tilt', '抱胸歪头好奇', 1000);
 
-    // At 5400ms (past nominal 3.96s enter due to video decode time), must NOT prematurely cut
+    // At 5400ms (past nominal 3.96s due to video decode time), must NOT prematurely cut
     sm.tick(5400);
     expect(sm.getSnapshot().clip?.clipId).toBe('03_action__curious_tilt');
 
-    // Renderer reports real end of first clip -> smoothly transitions to loop
-    const enterInst = sm.getSnapshot().clip!.instanceId;
+    // Renderer reports real end -> smoothly returns to idle_loop
+    const inst = sm.getSnapshot().clip!.instanceId;
     sm.handleClipEvent({
       type: 'ended',
       clipId: '03_action__curious_tilt',
-      instanceId: enterInst,
+      instanceId: inst,
       now: 5500
-    });
-    expect(sm.getSnapshot().clip?.clipId).toBe('01_idle__stand_loop');
-    expect(sm.getSnapshot().clip?.transition).toBe('cut');
-
-    // 1st loop boundary keeps playing 2nd loop
-    const loopInst = sm.getSnapshot().clip!.instanceId;
-    sm.handleClipEvent({
-      type: 'loop_boundary',
-      clipId: '01_idle__stand_loop',
-      instanceId: loopInst,
-      now: 11_500
-    });
-    expect(sm.getSnapshot().clip?.clipId).toBe('01_idle__stand_loop');
-
-    // 2nd loop boundary cleanly advances to final clip
-    sm.handleClipEvent({
-      type: 'loop_boundary',
-      clipId: '01_idle__stand_loop',
-      instanceId: loopInst,
-      now: 17_500
-    });
-    expect(sm.getSnapshot().clip?.clipId).toBe('03_action__sparkle_clap');
-    expect(sm.getSnapshot().clip?.transition).toBe('cut');
-
-    const exitInst = sm.getSnapshot().clip!.instanceId;
-    sm.handleClipEvent({
-      type: 'ended',
-      clipId: '03_action__sparkle_clap',
-      instanceId: exitInst,
-      now: 21_500
     });
     expect(sm.getSnapshot().clip?.clipId).toBe('01_idle__stand_loop');
   });
@@ -521,7 +502,7 @@ describe('SessionAggregator & PetStateMachine', () => {
     sm.setManualClip('04_emote__shy_sway', '害羞开心撒娇', 70_000, 5000);
     expect(sm.getSnapshot().clip?.clipId).toBe('04_emote__shy_sway');
     const pokeManual = sm.handleInteraction('poke', 71_000);
-    expect(sm.getManualPose()).toBeNull();
+    expect(sm.getManualOverride()).toBeNull();
     expect(pokeManual.snapshot.clip?.clipId).toBe('01_idle__stand_loop');
     expect(pokeManual.snapshot.tooltipText).toBe('待命中');
     sm.handleInteraction('poke', 71_100);

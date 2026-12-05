@@ -1,72 +1,29 @@
 import './style.css';
 import { LOGICAL_CANVAS } from '@shared/constants';
 import {
+  DEFAULT_ANIMATION_CANVAS,
   computeStageLayout,
   getAnimationLogicalGroundY,
-  getLogicalGroundY,
   mapAnimationBoxToLogical,
-  mapManifestBoxToLogical,
   type StageLayoutMetrics
 } from '@shared/layout';
 import type {
-  AnimationClipMeta,
-  AnimationId,
   AnimationManifest,
   BubbleMessage,
   PetAssetsUpdate,
   PetClipEventReport,
   PetVisualSnapshot,
-  ResolvedSpriteAsset,
-  SpriteBox,
-  SpriteManifest
+  ResolvedAnimationAsset,
+  SpriteBox
 } from '@shared/types';
 import { PetEffectsLayer, type EffectAnchors } from './effects';
 import { PetMediaStage } from './media-stage';
 import { PetMotionController, type MotionTransform } from './motion';
 
-function resolveSpriteKey(
-  manifest: SpriteManifest,
-  assets: Record<string, ResolvedSpriteAsset>,
-  pose: string,
-  expr: string
-): string {
-  const exact = `${pose}_${expr}`;
-  if (assets[exact] || manifest.sprites[exact]) return exact;
-  const poseMeta = manifest.poses[pose];
-  if (poseMeta) {
-    const fallback = `${pose}_${poseMeta.defaultExpr}`;
-    if (assets[fallback] || manifest.sprites[fallback]) return fallback;
-  }
-  return 'idle_smile';
-}
-
-function resolveSpriteAsset(
-  manifest: SpriteManifest,
-  assets: Record<string, ResolvedSpriteAsset>,
-  key: string
-): ResolvedSpriteAsset | null {
-  if (assets[key]) return assets[key];
-  const entry = manifest.sprites[key];
-  if (!entry) return null;
-  const lower = entry.file.toLowerCase();
-  const format = lower.endsWith('.webm') ? 'webm' : lower.endsWith('.png') ? 'png' : 'webp';
-  return {
-    key,
-    primary: {
-      file: entry.file,
-      format,
-      source: 'builtin',
-      mtimeMs: 0,
-      url: `pet-asset://sprites/${encodeURIComponent(entry.file)}`,
-      ...(entry.layout ? { layout: entry.layout } : {})
-    },
-    fallbacks: []
-  };
-}
+const DEFAULT_HEAD_BOX: SpriteBox = { x: 200, y: 80, width: 320, height: 280 };
+const DEFAULT_BODY_BOX: SpriteBox = { x: 140, y: 70, width: 440, height: 600 };
 
 function getLogicalBoxes(
-  manifest: SpriteManifest,
-  key: string,
   animManifest?: AnimationManifest | null,
   clipId?: string
 ): { headBox: SpriteBox; bbox: SpriteBox } {
@@ -83,28 +40,20 @@ function getLogicalBoxes(
       };
     }
   }
-  const entry = manifest.sprites[key];
-  const rawHead = entry?.headBox ?? { x: 150, y: 0, width: 300, height: 280 };
-  const rawBbox = entry?.bbox ?? { x: 80, y: 0, width: 440, height: 760 };
+  const fallbackCanvas = animManifest?.canvas ?? DEFAULT_ANIMATION_CANVAS;
   return {
-    headBox: mapManifestBoxToLogical(rawHead, manifest.canvas),
-    bbox: mapManifestBoxToLogical(rawBbox, manifest.canvas)
+    headBox: mapAnimationBoxToLogical(DEFAULT_HEAD_BOX, fallbackCanvas),
+    bbox: mapAnimationBoxToLogical(DEFAULT_BODY_BOX, fallbackCanvas)
   };
 }
 
 async function bootstrap(): Promise<void> {
   const initial = await window.petApi.getInitialState();
-  let manifest: SpriteManifest = initial.manifest;
-  let assetsMap: Record<string, ResolvedSpriteAsset> = initial.assets ?? {};
   let animationManifest: AnimationManifest | null = initial.animationManifest ?? null;
-  let animationsMap: Record<string, ResolvedSpriteAsset> = initial.animations ?? {};
+  let animationsMap: Record<string, ResolvedAnimationAsset> = initial.animations ?? {};
   let currentVisual: PetVisualSnapshot = initial.visual;
 
-  const getAnimMeta = (clipId: string): AnimationClipMeta | undefined =>
-    animationManifest?.animations.find((a) => a.name === clipId);
-
-  const getActiveLogicalGroundY = (): number =>
-    animationManifest ? getAnimationLogicalGroundY(animationManifest) : getLogicalGroundY(manifest);
+  const getActiveLogicalGroundY = (): number => getAnimationLogicalGroundY(animationManifest);
 
   const stageEl = document.getElementById('stage') as HTMLDivElement;
   const bubbleEl = document.getElementById('bubble') as HTMLDivElement;
@@ -116,13 +65,8 @@ async function bootstrap(): Promise<void> {
 
   const motion = new PetMotionController();
 
-  let dragVelocityX = 0;
   let configScale = initial.config.scale;
-
-  let activeSpriteKey = resolveSpriteKey(manifest, assetsMap, currentVisual.pose, currentVisual.expr);
-  let isBlinking = false;
-  let nextBlinkAt = performance.now() + 3000 + Math.random() * 2500;
-  let blinkEndAt = 0;
+  let activeClipKey = currentVisual.clip?.clipId ?? '01_idle__stand_loop';
 
   let currentLayout: StageLayoutMetrics = computeStageLayout(
     stageEl.clientWidth || window.innerWidth,
@@ -145,81 +89,31 @@ async function bootstrap(): Promise<void> {
     mediaStage.applyLayout(currentLayout, currentMotion);
   }
 
-  function warmStaticAssets(): void {
-    if (animationManifest && Object.keys(animationsMap).length > 0) return;
-    for (const resolved of Object.values(assetsMap)) {
-      if (resolved.primary.format !== 'webm') {
-        mediaStage.warmImageAsset(resolved.primary);
-      }
-    }
-  }
-
   function handleClipEvent(event: PetClipEventReport): void {
     window.petApi.reportClipEvent(event);
   }
 
-  const CHAIN_PREFETCH_NEXT: Partial<Record<AnimationId, AnimationId>> = {
-    '02_sleep__01_doze_off': '02_sleep__02_wake_stretch'
-  };
-
-  function prefetchNextChainClip(clipId: AnimationId): void {
-    const nextClipId = CHAIN_PREFETCH_NEXT[clipId];
-    if (!nextClipId) return;
-    const nextAsset = animationsMap[nextClipId];
-    if (nextAsset) {
-      mediaStage.warmAnimationClip(nextClipId, nextAsset);
-    }
-  }
-
   function applyCurrentMedia(force = false): void {
-    if (currentVisual.clip) {
-      const animAsset = animationsMap[currentVisual.clip.clipId];
-      if (animAsset) {
-        activeSpriteKey = currentVisual.clip.clipId;
-        prefetchNextChainClip(currentVisual.clip.clipId);
-        void mediaStage.showAnimationClip(
-          currentVisual.clip,
-          animAsset,
-          getAnimMeta(currentVisual.clip.clipId),
-          { force, onClipEvent: handleClipEvent }
-        );
-        return;
-      }
-    }
-
-    const poseMeta = manifest.poses[currentVisual.pose];
-    const baseKey = resolveSpriteKey(manifest, assetsMap, currentVisual.pose, currentVisual.expr);
-    const baseAsset = resolveSpriteAsset(manifest, assetsMap, baseKey);
-    const suppressBlink = baseAsset?.primary.format === 'webm';
-    const targetExpr =
-      !suppressBlink && isBlinking && poseMeta?.blinkExpr && !currentVisual.interaction
-        ? poseMeta.blinkExpr
-        : currentVisual.expr;
-
-    const key = resolveSpriteKey(manifest, assetsMap, currentVisual.pose, targetExpr);
-    const resolved = resolveSpriteAsset(manifest, assetsMap, key);
-    if (!resolved) return;
-
-    activeSpriteKey = key;
-    void mediaStage.showAsset(key, resolved, { force });
+    const clip = currentVisual.clip;
+    if (!clip) return;
+    const animAsset = animationsMap[clip.clipId] ?? animationsMap['01_idle__stand_loop'];
+    if (!animAsset) return;
+    activeClipKey = clip.clipId;
+    void mediaStage.showAnimationClip(clip, animAsset, { force, onClipEvent: handleClipEvent });
   }
 
   syncViewportSize();
-  if (currentVisual.clip && animationsMap[currentVisual.clip.clipId]) {
-    activeSpriteKey = currentVisual.clip.clipId;
-    await mediaStage.showAnimationClip(
-      currentVisual.clip,
-      animationsMap[currentVisual.clip.clipId],
-      getAnimMeta(currentVisual.clip.clipId),
-      { force: true, onClipEvent: handleClipEvent }
-    );
-  } else {
-    const firstAsset = resolveSpriteAsset(manifest, assetsMap, activeSpriteKey);
-    if (firstAsset) {
-      await mediaStage.showAsset(activeSpriteKey, firstAsset, { force: true });
+  if (currentVisual.clip) {
+    const initialAsset =
+      animationsMap[currentVisual.clip.clipId] ?? animationsMap['01_idle__stand_loop'];
+    if (initialAsset) {
+      activeClipKey = currentVisual.clip.clipId;
+      await mediaStage.showAnimationClip(currentVisual.clip, initialAsset, {
+        force: true,
+        onClipEvent: handleClipEvent
+      });
     }
   }
-  warmStaticAssets();
 
   function toScreenCoords(lx: number, ly: number): { x: number; y: number } {
     const dx = (lx - LOGICAL_CANVAS.width * 0.5) * currentLayout.scale * currentMotion.scaleX;
@@ -263,36 +157,15 @@ async function bootstrap(): Promise<void> {
     const dt = Math.min(Math.max((now - lastFrameTime) / 1000, 0), 0.05);
     lastFrameTime = now;
 
-    mediaStage.tick(now);
-
-    const animatedActive = Boolean(currentVisual.clip && animationsMap[currentVisual.clip.clipId]);
-    if (!animatedActive) {
-      if (!isBlinking && now >= nextBlinkAt) {
-        isBlinking = true;
-        blinkEndAt = now + 130;
-        applyCurrentMedia();
-      } else if (isBlinking && now >= blinkEndAt) {
-        isBlinking = false;
-        nextBlinkAt = now + 3200 + Math.random() * 2800;
-        applyCurrentMedia();
-      }
-    }
-
     const w = stageEl.clientWidth || window.innerWidth;
     const h = stageEl.clientHeight || window.innerHeight;
     currentLayout = computeStageLayout(w, h, getActiveLogicalGroundY());
     effects.resize(w, h, window.devicePixelRatio || 1);
 
-    currentMotion = motion.update(dt, currentVisual, dragVelocityX, animatedActive);
-    dragVelocityX *= Math.exp(-6 * dt);
+    currentMotion = motion.update(dt, currentVisual);
     mediaStage.applyLayout(currentLayout, currentMotion);
 
-    const { headBox: hb, bbox: bb } = getLogicalBoxes(
-      manifest,
-      activeSpriteKey,
-      animationManifest,
-      currentVisual.clip?.clipId
-    );
+    const { headBox: hb, bbox: bb } = getLogicalBoxes(animationManifest, currentVisual.clip?.clipId);
     const headTop = toScreenCoords(hb.x + hb.width * 0.5, hb.y + 8);
     const headRight = toScreenCoords(hb.x + hb.width * 0.92, hb.y + hb.height * 0.12);
     const headLeft = toScreenCoords(hb.x + hb.width * 0.08, hb.y + hb.height * 0.18);
@@ -359,8 +232,7 @@ async function bootstrap(): Promise<void> {
       return pendingIdlePoke.committed;
     }
     const clipId = currentVisual.clip?.clipId;
-    const hasAnimatedClip = Boolean(clipId && animationsMap[clipId]);
-    return !hasAnimatedClip || clipId === '01_idle__stand_loop';
+    return !clipId || clipId === '01_idle__stand_loop';
   }
 
   window.petApi.onVisualUpdate((snapshot: PetVisualSnapshot) => {
@@ -399,40 +271,11 @@ async function bootstrap(): Promise<void> {
   });
 
   window.petApi.onAssetsUpdate((update: PetAssetsUpdate) => {
-    manifest = update.manifest;
-    assetsMap = update.assets ?? {};
-    if (update.animationManifest !== undefined) {
-      animationManifest = update.animationManifest;
-    }
-    if (update.animations !== undefined) {
-      animationsMap = update.animations;
-    }
-
-    const validUrls = new Set<string>();
-    for (const item of Object.values(assetsMap)) {
-      validUrls.add(item.primary.url);
-      for (const fb of item.fallbacks) {
-        validUrls.add(fb.url);
-      }
-    }
-    mediaStage.pruneAlphaCache(validUrls);
+    animationManifest = update.animationManifest;
+    animationsMap = update.animations ?? {};
 
     const changedSet = update.changedKeys ? new Set(update.changedKeys) : null;
-    if (!changedSet) {
-      warmStaticAssets();
-      applyCurrentMedia(true);
-      return;
-    }
-
-    for (const key of changedSet) {
-      const resolved = assetsMap[key];
-      if (resolved && resolved.primary.format !== 'webm') {
-        mediaStage.warmImageAsset(resolved.primary);
-      }
-    }
-
-    const baseKey = resolveSpriteKey(manifest, assetsMap, currentVisual.pose, currentVisual.expr);
-    if (changedSet.has(activeSpriteKey) || changedSet.has(baseKey)) {
+    if (!changedSet || changedSet.has(activeClipKey)) {
       applyCurrentMedia(true);
     }
   });
@@ -448,8 +291,6 @@ async function bootstrap(): Promise<void> {
   let downScreenY = 0;
   let winOriginX = 0;
   let winOriginY = 0;
-  let lastDragScreenX = 0;
-  let lastDragMoveAt = 0;
 
   function isOpaqueAt(clientX: number, clientY: number): boolean {
     if (!bubbleEl.classList.contains('hidden')) {
@@ -461,12 +302,7 @@ async function bootstrap(): Promise<void> {
 
     const coords = toLogicalCoords(clientX, clientY);
     if (!coords) return false;
-    const { bbox } = getLogicalBoxes(
-      manifest,
-      activeSpriteKey,
-      animationManifest,
-      currentVisual.clip?.clipId
-    );
+    const { bbox } = getLogicalBoxes(animationManifest, currentVisual.clip?.clipId);
     return mediaStage.isOpaqueAtLogical(coords.lx, coords.ly, bbox);
   }
 
@@ -518,14 +354,6 @@ async function bootstrap(): Promise<void> {
       const nextX = winOriginX + (e.screenX - downScreenX);
       const nextY = winOriginY + (e.screenY - downScreenY);
       window.petApi.moveWindow(nextX, nextY, false);
-      const nowT = performance.now();
-      const dtm = (nowT - lastDragMoveAt) / 1000;
-      if (dtm > 0.004) {
-        const instVx = (e.screenX - lastDragScreenX) / dtm;
-        dragVelocityX = dragVelocityX * 0.5 + instVx * 0.5;
-        lastDragScreenX = e.screenX;
-        lastDragMoveAt = nowT;
-      }
       return;
     }
 
@@ -574,8 +402,6 @@ async function bootstrap(): Promise<void> {
     downClientY = e.clientY;
     downScreenX = e.screenX;
     downScreenY = e.screenY;
-    lastDragScreenX = e.screenX;
-    lastDragMoveAt = performance.now();
     winOriginX = window.screenX;
     winOriginY = window.screenY;
     if (isIdleVisualReady()) {
@@ -585,10 +411,9 @@ async function bootstrap(): Promise<void> {
 
   function triggerPokeInteraction(): void {
     const clipId = currentVisual.clip?.clipId;
-    const hasAnimatedClip = Boolean(clipId && animationsMap[clipId]);
 
     // Waking from sleep (sleep_enter / sleep_holding): avoid stacking poke squash on the wake transition.
-    if (hasAnimatedClip && clipId === '02_sleep__01_doze_off') {
+    if (clipId === '02_sleep__01_doze_off') {
       window.petApi.reportInteraction({ type: 'poke' });
       return;
     }
@@ -622,7 +447,7 @@ async function bootstrap(): Promise<void> {
     const seq = ++pokeSquashSeq;
     const interruptedClipId = currentVisual.clip.clipId;
     const interruptedInstanceId = currentVisual.clip.instanceId;
-    activeSpriteKey = '01_idle__stand_loop';
+    activeClipKey = '01_idle__stand_loop';
 
     const switchPromise = mediaStage.showAnimationClip(
       {
@@ -633,7 +458,6 @@ async function bootstrap(): Promise<void> {
         transition: 'cut'
       },
       idleAsset,
-      getAnimMeta('01_idle__stand_loop'),
       { force: true, onClipEvent: handleClipEvent }
     );
 
@@ -673,7 +497,6 @@ async function bootstrap(): Promise<void> {
       const nextY = winOriginY + (e.screenY - downScreenY);
       window.petApi.moveWindow(nextX, nextY, true);
       window.petApi.reportInteraction({ type: 'drag_end' });
-      dragVelocityX = 0;
     } else if (pointerMode === 'down' && allowPoke) {
       triggerPokeInteraction();
     } else {
