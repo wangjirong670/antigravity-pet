@@ -71,59 +71,64 @@ export const IDLE_ACTIONS: readonly IdleActionId[] = [
 ] as const;
 
 export const IDLE_ANIMATION_POOL: readonly AnimationId[] = [
-  '06_emote__tease_giggle_heart',
-  '05_action__think_pose',
-  '05_action__check_tablet',
-  '05_action__inspect_magnifying_glass',
-  '06_emote__cheer_jump'
+  '04_emote__shy_sway',
+  '03_action__cat_knead',
+  '03_action__sneaky_peek',
+  '03_action__curious_tilt',
+  '03_action__excited_pump',
+  '03_action__sparkle_clap',
+  '03_action__wipe_brow',
+  '03_action__armfold_think',
+  '03_action__visor_search',
+  '03_action__confirm_cheer'
 ] as const;
 
 export const ANIMATION_DURATIONS_MS: Record<AnimationId, number> = {
   '01_idle__stand_loop': 5960,
-  '02_coding__01_enter_from_stand': 3960,
-  '02_coding__02_loop': 4960,
-  '02_coding__03_exit_to_stand': 3960,
-  '03_reading__01_enter_from_stand': 3960,
-  '03_reading__02_loop': 4960,
-  '03_reading__03_exit_to_stand': 3960,
-  '04_sleep__01_enter_from_stand': 4960,
-  '04_sleep__02_exit_to_stand': 4960,
-  '05_action__inspect_magnifying_glass': 4960,
-  '05_action__think_pose': 4960,
-  '05_action__discover_point': 3960,
-  '05_action__check_tablet': 4960,
-  '06_emote__wave_friendly': 4960,
-  '06_emote__cheer_jump': 4960,
-  '06_emote__tease_giggle_heart': 4960,
-  '06_emote__angry_pout_stomp': 4960,
-  '06_emote__cry_calm': 4960,
-  '06_emote__call_then_sad': 4960
+  '02_sleep__01_doze_off': 4960,
+  '02_sleep__02_wake_stretch': 4960,
+  '03_action__armfold_think': 4960,
+  '03_action__visor_search': 4960,
+  '03_action__confirm_cheer': 4960,
+  '03_action__excited_pump': 3960,
+  '03_action__cat_knead': 4960,
+  '03_action__wipe_brow': 3960,
+  '03_action__curious_tilt': 3960,
+  '03_action__sneaky_peek': 4960,
+  '03_action__sparkle_clap': 3960,
+  '04_emote__wave_hello': 4960,
+  '04_emote__cheer_jump': 4960,
+  '04_emote__shy_sway': 4960,
+  '04_emote__startled_jump': 3960,
+  '04_emote__pout_stomp': 4960,
+  '04_emote__flustered_sigh': 4960,
+  '04_emote__call_then_droop': 4960
 };
 
 export const ANIMATION_IS_LOOP: Record<AnimationId, boolean> = {
   '01_idle__stand_loop': true,
-  '02_coding__01_enter_from_stand': false,
-  '02_coding__02_loop': true,
-  '02_coding__03_exit_to_stand': false,
-  '03_reading__01_enter_from_stand': false,
-  '03_reading__02_loop': true,
-  '03_reading__03_exit_to_stand': false,
-  '04_sleep__01_enter_from_stand': false,
-  '04_sleep__02_exit_to_stand': false,
-  '05_action__inspect_magnifying_glass': false,
-  '05_action__think_pose': false,
-  '05_action__discover_point': false,
-  '05_action__check_tablet': false,
-  '06_emote__wave_friendly': false,
-  '06_emote__cheer_jump': false,
-  '06_emote__tease_giggle_heart': false,
-  '06_emote__angry_pout_stomp': false,
-  '06_emote__cry_calm': false,
-  '06_emote__call_then_sad': false
+  '02_sleep__01_doze_off': false,
+  '02_sleep__02_wake_stretch': false,
+  '03_action__armfold_think': false,
+  '03_action__visor_search': false,
+  '03_action__confirm_cheer': false,
+  '03_action__excited_pump': false,
+  '03_action__cat_knead': false,
+  '03_action__wipe_brow': false,
+  '03_action__curious_tilt': false,
+  '03_action__sneaky_peek': false,
+  '03_action__sparkle_clap': false,
+  '04_emote__wave_hello': false,
+  '04_emote__cheer_jump': false,
+  '04_emote__shy_sway': false,
+  '04_emote__startled_jump': false,
+  '04_emote__pout_stomp': false,
+  '04_emote__flustered_sigh': false,
+  '04_emote__call_then_droop': false
 };
 
 export const ANIMATION_HOLD_LAST_FRAME: ReadonlySet<AnimationId> = new Set<AnimationId>([
-  '04_sleep__01_enter_from_stand'
+  '02_sleep__01_doze_off'
 ]);
 
 const EXACT_TOOL_CATEGORY: Record<

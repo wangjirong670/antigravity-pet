@@ -42,12 +42,6 @@ export interface StateMachineOptions {
 type PlaybackPhase =
   | 'idle_loop'
   | 'greeting'
-  | 'coding_enter'
-  | 'coding_loop'
-  | 'coding_exit'
-  | 'reading_enter'
-  | 'reading_loop'
-  | 'reading_exit'
   | 'sleep_enter'
   | 'sleep_holding'
   | 'sleep_exit'
@@ -77,47 +71,47 @@ const STATE_VISUAL: Record<PetState, { pose: PoseId; expr: ExprId }> = {
 
 const POSE_TO_DEMO_CLIP: Record<PoseId, AnimationId> = {
   idle: '01_idle__stand_loop',
-  wake: '04_sleep__02_exit_to_stand',
-  thinking: '05_action__think_pose',
-  coding: '02_coding__02_loop',
-  running: '05_action__check_tablet',
-  reading: '03_reading__02_loop',
-  searching: '05_action__inspect_magnifying_glass',
-  waiting_user: '05_action__discover_point',
-  error: '06_emote__cry_calm',
-  celebrate: '06_emote__cheer_jump',
-  smug: '06_emote__cheer_jump',
-  sleep: '04_sleep__01_enter_from_stand',
+  wake: '02_sleep__02_wake_stretch',
+  thinking: '03_action__armfold_think',
+  coding: '03_action__cat_knead',
+  running: '03_action__confirm_cheer',
+  reading: '03_action__sneaky_peek',
+  searching: '03_action__visor_search',
+  waiting_user: '04_emote__wave_hello',
+  error: '04_emote__flustered_sigh',
+  celebrate: '04_emote__cheer_jump',
+  smug: '03_action__sparkle_clap',
+  sleep: '02_sleep__01_doze_off',
   dangle: '01_idle__stand_loop',
-  stretch: '04_sleep__02_exit_to_stand',
-  yawn: '04_sleep__01_enter_from_stand',
-  tail: '06_emote__tease_giggle_heart',
-  star_toss: '06_emote__cheer_jump',
-  sit: '03_reading__02_loop',
-  angry: '06_emote__angry_pout_stomp',
-  heart: '06_emote__tease_giggle_heart'
+  stretch: '02_sleep__02_wake_stretch',
+  yawn: '02_sleep__01_doze_off',
+  tail: '04_emote__shy_sway',
+  star_toss: '03_action__sparkle_clap',
+  sit: '03_action__sneaky_peek',
+  angry: '04_emote__pout_stomp',
+  heart: '04_emote__shy_sway'
 };
 
 const CLIP_TO_VISUAL: Record<AnimationId, { pose: PoseId; expr: ExprId }> = {
   '01_idle__stand_loop': { pose: 'idle', expr: 'smile' },
-  '02_coding__01_enter_from_stand': { pose: 'coding', expr: 'serious' },
-  '02_coding__02_loop': { pose: 'coding', expr: 'serious' },
-  '02_coding__03_exit_to_stand': { pose: 'coding', expr: 'serious' },
-  '03_reading__01_enter_from_stand': { pose: 'reading', expr: 'serious' },
-  '03_reading__02_loop': { pose: 'reading', expr: 'serious' },
-  '03_reading__03_exit_to_stand': { pose: 'reading', expr: 'serious' },
-  '04_sleep__01_enter_from_stand': { pose: 'sleep', expr: 'closed' },
-  '04_sleep__02_exit_to_stand': { pose: 'wake', expr: 'smile' },
-  '05_action__inspect_magnifying_glass': { pose: 'searching', expr: 'serious' },
-  '05_action__think_pose': { pose: 'thinking', expr: 'serious' },
-  '05_action__discover_point': { pose: 'waiting_user', expr: 'surprised' },
-  '05_action__check_tablet': { pose: 'running', expr: 'serious' },
-  '06_emote__wave_friendly': { pose: 'idle', expr: 'smile' },
-  '06_emote__cheer_jump': { pose: 'celebrate', expr: 'closed_smile' },
-  '06_emote__tease_giggle_heart': { pose: 'heart', expr: 'shy' },
-  '06_emote__angry_pout_stomp': { pose: 'angry', expr: 'angry' },
-  '06_emote__cry_calm': { pose: 'error', expr: 'panic' },
-  '06_emote__call_then_sad': { pose: 'waiting_user', expr: 'aggrieved' }
+  '02_sleep__01_doze_off': { pose: 'sleep', expr: 'closed' },
+  '02_sleep__02_wake_stretch': { pose: 'wake', expr: 'smile' },
+  '03_action__armfold_think': { pose: 'thinking', expr: 'serious' },
+  '03_action__visor_search': { pose: 'searching', expr: 'serious' },
+  '03_action__confirm_cheer': { pose: 'running', expr: 'smile' },
+  '03_action__excited_pump': { pose: 'celebrate', expr: 'smile' },
+  '03_action__cat_knead': { pose: 'idle', expr: 'smile' },
+  '03_action__wipe_brow': { pose: 'idle', expr: 'closed_smile' },
+  '03_action__curious_tilt': { pose: 'thinking', expr: 'smile' },
+  '03_action__sneaky_peek': { pose: 'idle', expr: 'calm' },
+  '03_action__sparkle_clap': { pose: 'smug', expr: 'closed_smile' },
+  '04_emote__wave_hello': { pose: 'waiting_user', expr: 'smile' },
+  '04_emote__cheer_jump': { pose: 'celebrate', expr: 'closed_smile' },
+  '04_emote__shy_sway': { pose: 'heart', expr: 'shy' },
+  '04_emote__startled_jump': { pose: 'waiting_user', expr: 'surprised' },
+  '04_emote__pout_stomp': { pose: 'angry', expr: 'angry' },
+  '04_emote__flustered_sigh': { pose: 'error', expr: 'panic' },
+  '04_emote__call_then_droop': { pose: 'waiting_user', expr: 'aggrieved' }
 };
 
 export class PetStateMachine {
@@ -126,7 +120,6 @@ export class PetStateMachine {
   private idleActionMinMs: number;
   private idleActionMaxMs: number;
   private pokeSettleMs: number;
-  private cycleStickyHoldMs: number;
   private waitingRepeatMinMs: number;
   private waitingRepeatMaxMs: number;
   private clipFallbackGraceMs: number;
@@ -145,10 +138,6 @@ export class PetStateMachine {
   private clipSeq = 1;
   private clipStartedAt: number;
   private clipDurationMs: number;
-  private loopCycleStartedAt: number;
-
-  private lastCodingWorkAt = -Infinity;
-  private lastReadingWorkAt = -Infinity;
 
   private pendingResult: 'celebrate' | 'celebrate_big' | 'error' | null = null;
   private lastObservedAggState: PetState = 'idle';
@@ -188,7 +177,6 @@ export class PetStateMachine {
     this.idleActionMinMs = options.idleActionMinMs ?? DEFAULT_TIMINGS.idleActionMinMs;
     this.idleActionMaxMs = options.idleActionMaxMs ?? DEFAULT_TIMINGS.idleActionMaxMs;
     this.pokeSettleMs = options.pokeSettleMs ?? DEFAULT_TIMINGS.pokeSettleMs;
-    this.cycleStickyHoldMs = options.cycleStickyHoldMs ?? DEFAULT_TIMINGS.cycleStickyHoldMs;
     this.waitingRepeatMinMs = options.waitingRepeatMinMs ?? DEFAULT_TIMINGS.waitingRepeatMinMs;
     this.waitingRepeatMaxMs = options.waitingRepeatMaxMs ?? DEFAULT_TIMINGS.waitingRepeatMaxMs;
     this.clipFallbackGraceMs = options.clipFallbackGraceMs ?? 0;
@@ -208,7 +196,6 @@ export class PetStateMachine {
       transition: 'cut'
     };
     this.clipStartedAt = now;
-    this.loopCycleStartedAt = now;
     this.clipDurationMs = ANIMATION_DURATIONS_MS['01_idle__stand_loop'];
     this.snapshot = this.computeSnapshot(now);
   }
@@ -223,7 +210,7 @@ export class PetStateMachine {
     this.lastActivityAt = now;
     this.nextIdleRandomAt = now + this.randomRange(this.idleActionMinMs, this.idleActionMaxMs);
     if (this.phase === 'idle_loop') {
-      this.enterClip('greeting', '06_emote__wave_friendly', now);
+      this.enterClip('greeting', '04_emote__wave_hello', now);
     }
     return this.recompute(now);
   }
@@ -236,12 +223,6 @@ export class PetStateMachine {
     if (aggregated.state !== 'idle') {
       this.lastActivityAt = now;
       this.nextIdleRandomAt = now + this.randomRange(this.idleActionMinMs, this.idleActionMaxMs);
-    }
-
-    if (aggregated.state === 'coding' || aggregated.state === 'working') {
-      this.lastCodingWorkAt = now;
-    } else if (aggregated.state === 'reading') {
-      this.lastReadingWorkAt = now;
     }
 
     // Track waiting state changes so newly entered waiting state plays promptly
@@ -303,7 +284,7 @@ export class PetStateMachine {
   ): PetVisualSnapshot {
     const defaultDur = ANIMATION_IS_LOOP[clipId]
       ? 8000
-      : clipId === '04_sleep__01_enter_from_stand'
+      : clipId === '02_sleep__01_doze_off'
         ? ANIMATION_DURATIONS_MS[clipId] + 2000
         : ANIMATION_DURATIONS_MS[clipId];
     const effectiveDur = durationMs ?? defaultDur;
@@ -466,16 +447,7 @@ export class PetStateMachine {
     }
 
     if (report.type === 'loop_boundary') {
-      this.loopCycleStartedAt = now;
-      if (this.phase === 'coding_loop') {
-        if (!this.shouldStayInCodingCycle(now)) {
-          this.enterClip('coding_exit', '02_coding__03_exit_to_stand', now, 'cut');
-        }
-      } else if (this.phase === 'reading_loop') {
-        if (!this.shouldStayInReadingCycle(now)) {
-          this.enterClip('reading_exit', '03_reading__03_exit_to_stand', now, 'cut');
-        }
-      } else if (this.phase === 'manual_demo' && this.manualOverride) {
+      if (this.phase === 'manual_demo' && this.manualOverride) {
         if (this.manualOverride.remainingLoops !== undefined) {
           this.manualOverride.remainingLoops -= 1;
           if (this.manualOverride.remainingLoops <= 0) {
@@ -520,7 +492,7 @@ export class PetStateMachine {
 
       if (this.phase === 'idle_loop') {
         this.startPokeClip(settled, now);
-      } else if (!this.isSeatedPhase()) {
+      } else {
         this.pendingPokeInteraction = settled;
       }
     }
@@ -534,24 +506,9 @@ export class PetStateMachine {
       }
     }
 
-    // 3. Loop boundary fallback for seated chains (headless / hidden window safety)
-    if (this.phase === 'coding_loop' || this.phase === 'reading_loop') {
-      const cycleDur = this.clipDurationMs + this.clipFallbackGraceMs;
-      if (now - this.loopCycleStartedAt >= cycleDur) {
-        this.loopCycleStartedAt = now;
-        if (this.phase === 'coding_loop' && !this.shouldStayInCodingCycle(now)) {
-          this.enterClip('coding_exit', '02_coding__03_exit_to_stand', now, 'cut');
-        } else if (this.phase === 'reading_loop' && !this.shouldStayInReadingCycle(now)) {
-          this.enterClip('reading_exit', '03_reading__03_exit_to_stand', now, 'cut');
-        }
-      }
-    }
-
-    // 4. Non-looping clip completion fallback
+    // 3. Non-looping clip completion fallback
     if (
       this.phase !== 'idle_loop' &&
-      this.phase !== 'coding_loop' &&
-      this.phase !== 'reading_loop' &&
       this.phase !== 'sleep_holding' &&
       this.phase !== 'manual_demo'
     ) {
@@ -560,15 +517,15 @@ export class PetStateMachine {
       }
     }
 
-    // 5. Standing idle triggers: waiting repeat, pending work/result/poke, sleep, or E-group random pool
+    // 4. Standing idle triggers: waiting repeat, pending work/result/poke, sleep, or random pool
     // Hold idle_loop while a poke combo is settling so incoming Hook state doesn't preempt the spring.
     if (this.phase === 'idle_loop' && this.pendingPokeCount === 0) {
-      if (this.pendingResult || this.pendingPokeInteraction || this.lastAggregated.state !== 'idle') {
+      if (this.pendingResult || this.pendingPokeInteraction || this.hasActiveHookAnimation()) {
         this.resolveNextFromStand(now);
-      } else {
+      } else if (this.lastAggregated.state === 'idle') {
         const idleElapsed = now - this.lastActivityAt;
         if (idleElapsed >= this.sleepAfterMs) {
-          this.enterClip('sleep_enter', '04_sleep__01_enter_from_stand', now);
+          this.enterClip('sleep_enter', '02_sleep__01_doze_off', now);
         } else if (now >= this.nextIdleRandomAt) {
           const clipId = this.pickNextIdleClip();
           this.lastIdleClip = clipId;
@@ -588,31 +545,16 @@ export class PetStateMachine {
     return this.snapshot;
   }
 
-  private isSeatedPhase(): boolean {
+  private hasActiveHookAnimation(): boolean {
+    const s = this.lastAggregated.state;
+    // coding / working / reading hooks are intentionally kept idle until dedicated clips are added
     return (
-      this.phase === 'coding_enter' ||
-      this.phase === 'coding_loop' ||
-      this.phase === 'coding_exit' ||
-      this.phase === 'reading_enter' ||
-      this.phase === 'reading_loop' ||
-      this.phase === 'reading_exit'
+      s === 'running' ||
+      s === 'searching' ||
+      s === 'thinking' ||
+      s === 'waiting_user' ||
+      s === 'waiting_user_maybe'
     );
-  }
-
-  private shouldStayInCodingCycle(now: number): boolean {
-    if (this.pendingResult) return false;
-    const s = this.lastAggregated.state;
-    if (s === 'coding' || s === 'working') return true;
-    if (s === 'thinking' && now - this.lastCodingWorkAt <= this.cycleStickyHoldMs) return true;
-    return false;
-  }
-
-  private shouldStayInReadingCycle(now: number): boolean {
-    if (this.pendingResult) return false;
-    const s = this.lastAggregated.state;
-    if (s === 'reading') return true;
-    if (s === 'thinking' && now - this.lastReadingWorkAt <= this.cycleStickyHoldMs) return true;
-    return false;
   }
 
   private wakeFromSleep(now: number, progress?: number): void {
@@ -620,21 +562,21 @@ export class PetStateMachine {
     this.nextIdleRandomAt = now + this.randomRange(this.idleActionMinMs, this.idleActionMaxMs);
 
     if (this.phase === 'sleep_holding') {
-      this.enterClip('sleep_exit', '04_sleep__02_exit_to_stand', now);
+      this.enterClip('sleep_exit', '02_sleep__02_wake_stretch', now);
       this.onWake?.();
       return;
     }
 
     if (this.phase === 'sleep_enter') {
       const elapsed = now - this.clipStartedAt;
-      const reachedSquat =
+      const reachedDoze =
         progress !== undefined ? progress >= 0.5 : elapsed >= this.sleepMidThresholdMs;
 
-      if (reachedSquat) {
-        this.enterClip('sleep_exit', '04_sleep__02_exit_to_stand', now);
+      if (reachedDoze) {
+        this.enterClip('sleep_exit', '02_sleep__02_wake_stretch', now);
         this.onWake?.();
       } else {
-        // Not yet squatted: crisp ~150ms crossfade directly to standing/target state
+        // Not yet dozed off: crisp crossfade directly to standing/target state
         this.resolveNextFromStand(now, 'crossfade');
       }
     }
@@ -644,26 +586,8 @@ export class PetStateMachine {
     const finishedPhase = this.phase;
 
     if (finishedPhase === 'sleep_enter') {
-      // Hold final frame 0143.png in sleep_holding (do NOT change clip instanceId!)
+      // Hold final eyes-closed frame in sleep_holding (do NOT change clip instanceId!)
       this.phase = 'sleep_holding';
-      return;
-    }
-
-    if (finishedPhase === 'coding_enter') {
-      if (this.shouldStayInCodingCycle(now)) {
-        this.enterClip('coding_loop', '02_coding__02_loop', now, 'cut');
-      } else {
-        this.enterClip('coding_exit', '02_coding__03_exit_to_stand', now, 'cut');
-      }
-      return;
-    }
-
-    if (finishedPhase === 'reading_enter') {
-      if (this.shouldStayInReadingCycle(now)) {
-        this.enterClip('reading_loop', '03_reading__02_loop', now, 'cut');
-      } else {
-        this.enterClip('reading_exit', '03_reading__03_exit_to_stand', now, 'cut');
-      }
       return;
     }
 
@@ -690,8 +614,7 @@ export class PetStateMachine {
       return;
     }
 
-    // All other finished stand clips: coding_exit, reading_exit, sleep_exit,
-    // greeting, work_oneshot, result_oneshot, idle_random_oneshot -> poll live state
+    // All other finished stand clips: sleep_exit, greeting, work_oneshot, result_oneshot, idle_random_oneshot
     this.resolveNextFromStand(now);
   }
 
@@ -728,39 +651,35 @@ export class PetStateMachine {
       const result = this.pendingResult;
       this.pendingResult = null;
       const clipId: AnimationId =
-        result === 'error' ? '06_emote__cry_calm' : '06_emote__cheer_jump';
+        result === 'error'
+          ? '04_emote__flustered_sigh'
+          : result === 'celebrate_big'
+            ? '03_action__sparkle_clap'
+            : '04_emote__cheer_jump';
       this.enterClip('result_oneshot', clipId, now, transition);
       return;
     }
 
-    // 2. Live Hook state
+    // 2. Live Hook state (coding / working / reading stay on idle_loop until dedicated clips are added)
     const liveState = this.lastAggregated.state;
-    if (liveState === 'coding' || liveState === 'working') {
-      this.enterClip('coding_enter', '02_coding__01_enter_from_stand', now, transition);
-      return;
-    }
-    if (liveState === 'reading') {
-      this.enterClip('reading_enter', '03_reading__01_enter_from_stand', now, transition);
-      return;
-    }
     if (liveState === 'running') {
-      this.enterClip('work_oneshot', '05_action__check_tablet', now, transition);
+      this.enterClip('work_oneshot', '03_action__confirm_cheer', now, transition);
       return;
     }
     if (liveState === 'searching') {
-      this.enterClip('work_oneshot', '05_action__inspect_magnifying_glass', now, transition);
+      this.enterClip('work_oneshot', '03_action__visor_search', now, transition);
       return;
     }
     if (liveState === 'thinking') {
-      this.enterClip('work_oneshot', '05_action__think_pose', now, transition);
+      this.enterClip('work_oneshot', '03_action__armfold_think', now, transition);
       return;
     }
     if (liveState === 'waiting_user' || liveState === 'waiting_user_maybe') {
       if (now >= this.nextWaitingPromptAt) {
         const clipId: AnimationId =
           liveState === 'waiting_user'
-            ? '05_action__discover_point'
-            : '06_emote__call_then_sad';
+            ? '04_emote__wave_hello'
+            : '04_emote__call_then_droop';
         this.activeWaitingKind = liveState;
         this.enterClip('waiting_oneshot', clipId, now, transition);
         return;
@@ -789,8 +708,8 @@ export class PetStateMachine {
     this.activePokeInteraction = interaction;
     const clipId: AnimationId =
       interaction === 'angry'
-        ? '06_emote__angry_pout_stomp'
-        : '05_action__discover_point';
+        ? '04_emote__pout_stomp'
+        : '04_emote__startled_jump';
     this.enterClip('poke_oneshot', clipId, now, transition);
   }
 
@@ -818,7 +737,6 @@ export class PetStateMachine {
       transition
     };
     this.clipStartedAt = now;
-    this.loopCycleStartedAt = now;
     this.clipDurationMs = durationOverrideMs ?? ANIMATION_DURATIONS_MS[clipId];
   }
 
@@ -846,17 +764,11 @@ export class PetStateMachine {
       baseState = 'sleep';
     } else if (this.phase === 'sleep_exit') {
       baseState = 'wake';
-    } else if (this.phase === 'coding_enter' || this.phase === 'coding_loop' || this.phase === 'coding_exit') {
-      if (baseState === 'idle' || baseState === 'thinking') {
-        baseState = 'coding';
-      }
-    } else if (this.phase === 'reading_enter' || this.phase === 'reading_loop' || this.phase === 'reading_exit') {
-      if (baseState === 'idle' || baseState === 'thinking') {
-        baseState = 'reading';
-      }
     } else if (this.phase === 'result_oneshot') {
-      if (this.activeClip.clipId === '06_emote__cry_calm') {
+      if (this.activeClip.clipId === '04_emote__flustered_sigh') {
         baseState = 'error';
+      } else if (this.activeClip.clipId === '03_action__sparkle_clap' && baseState === 'idle') {
+        baseState = 'celebrate_big';
       } else if (baseState === 'idle') {
         baseState = 'celebrate';
       }

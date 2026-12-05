@@ -92,40 +92,27 @@ interface DemoActionItem {
 }
 
 const DEMO_ACTION_GROUPS: Array<DemoActionItem | 'separator'> = [
-  { label: '待机 · 站立微笑循环', clipId: '01_idle__stand_loop', bubbleGroup: 'idle' },
-  { label: '睡眠 · 揉眼闭眼打瞌睡（末帧保持）', clipId: '04_sleep__01_enter_from_stand', bubbleGroup: 'sleep' },
-  { label: '醒来 · 睁眼高举伸懒腰', clipId: '04_sleep__02_exit_to_stand', bubbleGroup: 'wake' },
+  { label: '待机 · 乖巧站立待机', clipId: '01_idle__stand_loop', bubbleGroup: 'idle' },
+  { label: '睡眠 · 揉眼犯困入睡（末帧保持）', clipId: '02_sleep__01_doze_off', bubbleGroup: 'sleep' },
+  { label: '醒来 · 醒来伸大懒腰', clipId: '02_sleep__02_wake_stretch', bubbleGroup: 'wake' },
   'separator',
-  {
-    label: '敲代码 · 完整链路（打气→打字→擦汗）',
-    sequence: [
-      '02_coding__01_enter_from_stand',
-      '02_coding__02_loop',
-      '02_coding__03_exit_to_stand'
-    ],
-    bubbleGroup: 'coding'
-  },
-  {
-    label: '看书 · 完整链路（入戏→扫读→恍然大悟）',
-    sequence: [
-      '03_reading__01_enter_from_stand',
-      '03_reading__02_loop',
-      '03_reading__03_exit_to_stand'
-    ],
-    bubbleGroup: 'reading'
-  },
+  { label: '小动作 · 小猫踩奶', clipId: '03_action__cat_knead', bubbleGroup: 'idle_action' },
+  { label: '小动作 · 乖巧偷偷瞄', clipId: '03_action__sneaky_peek', bubbleGroup: 'idle_action' },
+  { label: '小动作 · 抱胸歪头好奇', clipId: '03_action__curious_tilt', bubbleGroup: 'idle_action' },
+  { label: '小动作 · 元气惊喜加油', clipId: '03_action__excited_pump', bubbleGroup: 'celebrate' },
+  { label: '小动作 · 两眼放光鼓掌', clipId: '03_action__sparkle_clap', bubbleGroup: 'celebrate_big' },
+  { label: '小动作 · 擦汗松口气', clipId: '03_action__wipe_brow', bubbleGroup: 'idle_action' },
+  { label: '小动作 · 抱臂歪头思索', clipId: '03_action__armfold_think', bubbleGroup: 'thinking' },
+  { label: '小动作 · 搭手远眺张望', clipId: '03_action__visor_search', bubbleGroup: 'searching' },
+  { label: '小动作 · 点头确认加油', clipId: '03_action__confirm_cheer', bubbleGroup: 'running' },
   'separator',
-  { label: '动作 · 抬手眺望查探', clipId: '05_action__inspect_magnifying_glass', bubbleGroup: 'searching' },
-  { label: '动作 · 托下巴思考', clipId: '05_action__think_pose', bubbleGroup: 'thinking' },
-  { label: '动作 · 被戳受惊张望', clipId: '05_action__discover_point', bubbleGroup: 'waiting_user' },
-  { label: '动作 · 专注核查状态', clipId: '05_action__check_tablet', bubbleGroup: 'running' },
-  'separator',
-  { label: '情绪 · 友好招手微笑', clipId: '06_emote__wave_friendly', bubbleGroup: 'greeting' },
-  { label: '情绪 · 双臂欢呼轻跳', clipId: '06_emote__cheer_jump', bubbleGroup: 'celebrate' },
-  { label: '情绪 · 脸红害羞开心', clipId: '06_emote__tease_giggle_heart', bubbleGroup: 'idle_action' },
-  { label: '情绪 · 正面叉腰跺脚', clipId: '06_emote__angry_pout_stomp', bubbleGroup: 'angry' },
-  { label: '情绪 · 慌乱摆手叹气', clipId: '06_emote__cry_calm', bubbleGroup: 'error' },
-  { label: '情绪 · 期待呼唤→委屈低落', clipId: '06_emote__call_then_sad', bubbleGroup: 'waiting_user_maybe' }
+  { label: '情绪 · 挥手打招呼', clipId: '04_emote__wave_hello', bubbleGroup: 'greeting' },
+  { label: '情绪 · 欢呼雀跃', clipId: '04_emote__cheer_jump', bubbleGroup: 'celebrate' },
+  { label: '情绪 · 害羞开心撒娇', clipId: '04_emote__shy_sway', bubbleGroup: 'idle_action' },
+  { label: '情绪 · 吓一跳回神', clipId: '04_emote__startled_jump', bubbleGroup: 'poked' },
+  { label: '情绪 · 叉腰鼓腮跺脚', clipId: '04_emote__pout_stomp', bubbleGroup: 'angry' },
+  { label: '情绪 · 慌张捂脸叹气', clipId: '04_emote__flustered_sigh', bubbleGroup: 'error' },
+  { label: '情绪 · 招手落空委屈', clipId: '04_emote__call_then_droop', bubbleGroup: 'waiting_user_maybe' }
 ];
 
 function createFallbackStarIcon(colorRgb: [number, number, number]) {

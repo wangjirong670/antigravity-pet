@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
   "preset": {
     "scale": 1.0,
     "fps": 24,
@@ -15,19 +15,9 @@
     "footYSit": 670.0
   },
   "chains": {
-    "coding_cycle": [
-      "02_coding__01_enter_from_stand",
-      "02_coding__02_loop",
-      "02_coding__03_exit_to_stand"
-    ],
-    "reading_cycle": [
-      "03_reading__01_enter_from_stand",
-      "03_reading__02_loop",
-      "03_reading__03_exit_to_stand"
-    ],
     "sleep_cycle": [
-      "04_sleep__01_enter_from_stand",
-      "04_sleep__02_exit_to_stand"
+      "02_sleep__01_doze_off",
+      "02_sleep__02_wake_stretch"
     ]
   },
   "animations": [
@@ -44,13 +34,11 @@
         "any_stand_end"
       ],
       "next_states": [
-        "02_coding__01_enter_from_stand",
-        "03_reading__01_enter_from_stand",
-        "04_sleep__01_enter_from_stand",
-        "05_action__*",
-        "06_emote__*"
+        "02_sleep__01_doze_off",
+        "03_action__*",
+        "04_emote__*"
       ],
-      "desc": "v2 纯Q待机循环：正面自然呼吸、轻晃与眨眼微笑",
+      "desc": "乖巧站立待机：正面自然呼吸、轻晃摆尾与柔和眨眼微笑",
       "fps": 24,
       "frames": 143,
       "duration_sec": 5.96,
@@ -76,250 +64,8 @@
       "size_kb": 676.9
     },
     {
-      "name": "02_coding__01_enter_from_stand",
-      "file": "02_coding__01_enter_from_stand.webm",
-      "group": "work_coding",
-      "chain": "coding_cycle",
-      "chain_order": 1,
-      "role": "enter_transition",
-      "loop": false,
-      "hold_last_frame": false,
-      "prev_states": [
-        "01_idle__stand_loop"
-      ],
-      "next_states": [
-        "02_coding__02_loop"
-      ],
-      "desc": "v2 纯Q敲代码入场：精神抖擞双手握拳加油打气进入专注干活态",
-      "fps": 24,
-      "frames": 95,
-      "duration_sec": 3.96,
-      "canvas_size": [
-        720,
-        720
-      ],
-      "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 670.0,
-      "anchor_foot_y_sit": 670.0,
-      "bbox": {
-        "x": 115,
-        "y": 70,
-        "width": 490,
-        "height": 600
-      },
-      "headBox": {
-        "x": 158,
-        "y": 70,
-        "width": 403,
-        "height": 276
-      },
-      "size_kb": 640.4
-    },
-    {
-      "name": "02_coding__02_loop",
-      "file": "02_coding__02_loop.webm",
-      "group": "work_coding",
-      "chain": "coding_cycle",
-      "chain_order": 2,
-      "role": "loop",
-      "loop": true,
-      "hold_last_frame": false,
-      "prev_states": [
-        "02_coding__01_enter_from_stand"
-      ],
-      "next_states": [
-        "02_coding__02_loop",
-        "02_coding__03_exit_to_stand"
-      ],
-      "desc": "v2 纯Q敲代码循环：微前倾双手胸前欢快快速敲字、轻晃脑袋与猫尾",
-      "fps": 24,
-      "frames": 119,
-      "duration_sec": 4.96,
-      "canvas_size": [
-        720,
-        720
-      ],
-      "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 670.0,
-      "anchor_foot_y_sit": 670.0,
-      "bbox": {
-        "x": 115,
-        "y": 70,
-        "width": 490,
-        "height": 600
-      },
-      "headBox": {
-        "x": 158,
-        "y": 70,
-        "width": 403,
-        "height": 276
-      },
-      "size_kb": 645.5
-    },
-    {
-      "name": "02_coding__03_exit_to_stand",
-      "file": "02_coding__03_exit_to_stand.webm",
-      "group": "work_coding",
-      "chain": "coding_cycle",
-      "chain_order": 3,
-      "role": "exit_transition",
-      "loop": false,
-      "hold_last_frame": false,
-      "prev_states": [
-        "02_coding__02_loop"
-      ],
-      "next_states": [
-        "01_idle__stand_loop"
-      ],
-      "desc": "v2 纯Q敲代码收工：抬手轻擦额头松一口气、满意微笑恢复站立",
-      "fps": 24,
-      "frames": 95,
-      "duration_sec": 3.96,
-      "canvas_size": [
-        720,
-        720
-      ],
-      "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 670.0,
-      "anchor_foot_y_sit": 670.0,
-      "bbox": {
-        "x": 115,
-        "y": 70,
-        "width": 490,
-        "height": 600
-      },
-      "headBox": {
-        "x": 158,
-        "y": 70,
-        "width": 403,
-        "height": 276
-      },
-      "size_kb": 510.8
-    },
-    {
-      "name": "03_reading__01_enter_from_stand",
-      "file": "03_reading__01_enter_from_stand.webm",
-      "group": "work_reading",
-      "chain": "reading_cycle",
-      "chain_order": 1,
-      "role": "enter_transition",
-      "loop": false,
-      "hold_last_frame": false,
-      "prev_states": [
-        "01_idle__stand_loop"
-      ],
-      "next_states": [
-        "03_reading__02_loop"
-      ],
-      "desc": "v2 纯Q阅读入场：好奇微前倾双手轻合胸前进入专注研读态",
-      "fps": 24,
-      "frames": 95,
-      "duration_sec": 3.96,
-      "canvas_size": [
-        720,
-        720
-      ],
-      "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 670.0,
-      "anchor_foot_y_sit": 670.0,
-      "bbox": {
-        "x": 115,
-        "y": 70,
-        "width": 490,
-        "height": 600
-      },
-      "headBox": {
-        "x": 158,
-        "y": 70,
-        "width": 403,
-        "height": 276
-      },
-      "size_kb": 509.2
-    },
-    {
-      "name": "03_reading__02_loop",
-      "file": "03_reading__02_loop.webm",
-      "group": "work_reading",
-      "chain": "reading_cycle",
-      "chain_order": 2,
-      "role": "loop",
-      "loop": true,
-      "hold_last_frame": false,
-      "prev_states": [
-        "03_reading__01_enter_from_stand"
-      ],
-      "next_states": [
-        "03_reading__02_loop",
-        "03_reading__03_exit_to_stand"
-      ],
-      "desc": "v2 纯Q阅读循环：专注左右扫读文档、若有所思轻点头与柔和眨眼",
-      "fps": 24,
-      "frames": 119,
-      "duration_sec": 4.96,
-      "canvas_size": [
-        720,
-        720
-      ],
-      "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 670.0,
-      "anchor_foot_y_sit": 670.0,
-      "bbox": {
-        "x": 115,
-        "y": 70,
-        "width": 490,
-        "height": 600
-      },
-      "headBox": {
-        "x": 158,
-        "y": 70,
-        "width": 403,
-        "height": 276
-      },
-      "size_kb": 478.0
-    },
-    {
-      "name": "03_reading__03_exit_to_stand",
-      "file": "03_reading__03_exit_to_stand.webm",
-      "group": "work_reading",
-      "chain": "reading_cycle",
-      "chain_order": 3,
-      "role": "exit_transition",
-      "loop": false,
-      "hold_last_frame": false,
-      "prev_states": [
-        "03_reading__02_loop"
-      ],
-      "next_states": [
-        "01_idle__stand_loop"
-      ],
-      "desc": "v2 纯Q阅读恍然大悟：眼前一亮开心轻拍小手点头、微笑恢复站立",
-      "fps": 24,
-      "frames": 95,
-      "duration_sec": 3.96,
-      "canvas_size": [
-        720,
-        720
-      ],
-      "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 670.0,
-      "anchor_foot_y_sit": 670.0,
-      "bbox": {
-        "x": 115,
-        "y": 70,
-        "width": 490,
-        "height": 600
-      },
-      "headBox": {
-        "x": 158,
-        "y": 70,
-        "width": 403,
-        "height": 276
-      },
-      "size_kb": 523.4
-    },
-    {
-      "name": "04_sleep__01_enter_from_stand",
-      "file": "04_sleep__01_enter_from_stand.webm",
+      "name": "02_sleep__01_doze_off",
+      "file": "02_sleep__01_doze_off.webm",
       "group": "sleep",
       "chain": "sleep_cycle",
       "chain_order": 1,
@@ -330,9 +76,9 @@
         "01_idle__stand_loop"
       ],
       "next_states": [
-        "04_sleep__02_exit_to_stand"
+        "02_sleep__02_wake_stretch"
       ],
-      "desc": "v2 纯Q入睡：犯困揉眼小打哈欠后闭眼低头站立打瞌睡（末帧静帧保持）",
+      "desc": "揉眼犯困入睡：抬手揉眼犯困后闭眼低头站立打瞌睡（末帧静帧保持）",
       "fps": 24,
       "frames": 119,
       "duration_sec": 4.96,
@@ -358,8 +104,8 @@
       "size_kb": 567.3
     },
     {
-      "name": "04_sleep__02_exit_to_stand",
-      "file": "04_sleep__02_exit_to_stand.webm",
+      "name": "02_sleep__02_wake_stretch",
+      "file": "02_sleep__02_wake_stretch.webm",
       "group": "sleep",
       "chain": "sleep_cycle",
       "chain_order": 2,
@@ -367,12 +113,12 @@
       "loop": false,
       "hold_last_frame": false,
       "prev_states": [
-        "04_sleep__01_enter_from_stand"
+        "02_sleep__01_doze_off"
       ],
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "v2 纯Q醒来：从闭眼打瞌睡睁眼高举双臂伸大懒腰、微笑恢复站立",
+      "desc": "醒来伸大懒腰：从闭眼打瞌睡睁眼高举双臂伸大懒腰后恢复站立",
       "fps": 24,
       "frames": 119,
       "duration_sec": 4.96,
@@ -398,8 +144,8 @@
       "size_kb": 565.5
     },
     {
-      "name": "05_action__inspect_magnifying_glass",
-      "file": "05_action__inspect_magnifying_glass.webm",
+      "name": "03_action__armfold_think",
+      "file": "03_action__armfold_think.webm",
       "group": "action",
       "chain": null,
       "chain_order": null,
@@ -412,47 +158,7 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "v2 纯Q查探：抬手搭眉梢左右好奇张望搜寻后恢复站立",
-      "fps": 24,
-      "frames": 119,
-      "duration_sec": 4.96,
-      "canvas_size": [
-        720,
-        720
-      ],
-      "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 670.0,
-      "anchor_foot_y_sit": 670.0,
-      "bbox": {
-        "x": 115,
-        "y": 70,
-        "width": 490,
-        "height": 600
-      },
-      "headBox": {
-        "x": 158,
-        "y": 70,
-        "width": 403,
-        "height": 276
-      },
-      "size_kb": 649.7
-    },
-    {
-      "name": "05_action__think_pose",
-      "file": "05_action__think_pose.webm",
-      "group": "action",
-      "chain": null,
-      "chain_order": null,
-      "role": "oneshot_stand",
-      "loop": false,
-      "hold_last_frame": false,
-      "prev_states": [
-        "01_idle__stand_loop"
-      ],
-      "next_states": [
-        "01_idle__stand_loop"
-      ],
-      "desc": "v2 纯Q思考：托下巴歪头思考、眨眼后恢复站立",
+      "desc": "抱臂歪头思索：双手抱臂胸前歪头眯眼思考后微笑回正",
       "fps": 24,
       "frames": 119,
       "duration_sec": 4.96,
@@ -478,8 +184,8 @@
       "size_kb": 531.6
     },
     {
-      "name": "05_action__discover_point",
-      "file": "05_action__discover_point.webm",
+      "name": "03_action__visor_search",
+      "file": "03_action__visor_search.webm",
       "group": "action",
       "chain": null,
       "chain_order": null,
@@ -492,10 +198,10 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "v2 纯Q受惊：被戳轻跳睁大眼张望后恢复站立",
+      "desc": "搭手远眺张望：抬手搭眉梢好奇左右张望搜寻后回正",
       "fps": 24,
-      "frames": 95,
-      "duration_sec": 3.96,
+      "frames": 119,
+      "duration_sec": 4.96,
       "canvas_size": [
         720,
         720
@@ -515,11 +221,11 @@
         "width": 403,
         "height": 276
       },
-      "size_kb": 519.8
+      "size_kb": 649.7
     },
     {
-      "name": "05_action__check_tablet",
-      "file": "05_action__check_tablet.webm",
+      "name": "03_action__confirm_cheer",
+      "file": "03_action__confirm_cheer.webm",
       "group": "action",
       "chain": null,
       "chain_order": null,
@@ -532,7 +238,7 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "v2 纯Q运行核查：专注盯前方轻快虚空点按、满意点头小握拳后恢复站立",
+      "desc": "点头确认加油：竖指点头确认后双拳举胸前开心打气回正",
       "fps": 24,
       "frames": 119,
       "duration_sec": 4.96,
@@ -558,8 +264,248 @@
       "size_kb": 530.1
     },
     {
-      "name": "06_emote__wave_friendly",
-      "file": "06_emote__wave_friendly.webm",
+      "name": "03_action__excited_pump",
+      "file": "03_action__excited_pump.webm",
+      "group": "action",
+      "chain": null,
+      "chain_order": null,
+      "role": "oneshot_stand",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "元气惊喜加油：双拳举胸前张嘴大笑、猫耳旁冒出金色兴奋闪线后回正",
+      "fps": 24,
+      "frames": 95,
+      "duration_sec": 3.96,
+      "canvas_size": [
+        720,
+        720
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
+      "bbox": {
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
+      },
+      "headBox": {
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
+      },
+      "size_kb": 640.4
+    },
+    {
+      "name": "03_action__cat_knead",
+      "file": "03_action__cat_knead.webm",
+      "group": "action",
+      "chain": null,
+      "chain_order": null,
+      "role": "oneshot_stand",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "小猫踩奶：两只小爪抬在胸前交替轻抓轻拍卖萌后微笑回正",
+      "fps": 24,
+      "frames": 119,
+      "duration_sec": 4.96,
+      "canvas_size": [
+        720,
+        720
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
+      "bbox": {
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
+      },
+      "headBox": {
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
+      },
+      "size_kb": 645.5
+    },
+    {
+      "name": "03_action__wipe_brow",
+      "file": "03_action__wipe_brow.webm",
+      "group": "action",
+      "chain": null,
+      "chain_order": null,
+      "role": "oneshot_stand",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "擦汗松口气：抬手擦额头眯眼微笑松一口气后回正",
+      "fps": 24,
+      "frames": 95,
+      "duration_sec": 3.96,
+      "canvas_size": [
+        720,
+        720
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
+      "bbox": {
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
+      },
+      "headBox": {
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
+      },
+      "size_kb": 510.8
+    },
+    {
+      "name": "03_action__curious_tilt",
+      "file": "03_action__curious_tilt.webm",
+      "group": "action",
+      "chain": null,
+      "chain_order": null,
+      "role": "oneshot_stand",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "抱胸歪头好奇：双手合抱胸前、小脑袋歪向一边亮晶晶盯着看后回正",
+      "fps": 24,
+      "frames": 95,
+      "duration_sec": 3.96,
+      "canvas_size": [
+        720,
+        720
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
+      "bbox": {
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
+      },
+      "headBox": {
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
+      },
+      "size_kb": 509.2
+    },
+    {
+      "name": "03_action__sneaky_peek",
+      "file": "03_action__sneaky_peek.webm",
+      "group": "action",
+      "chain": null,
+      "chain_order": null,
+      "role": "oneshot_stand",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "乖巧偷偷瞄：双手乖巧叠放腹前、眼珠左右偷瞄尾巴轻甩后回正",
+      "fps": 24,
+      "frames": 119,
+      "duration_sec": 4.96,
+      "canvas_size": [
+        720,
+        720
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
+      "bbox": {
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
+      },
+      "headBox": {
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
+      },
+      "size_kb": 478.0
+    },
+    {
+      "name": "03_action__sparkle_clap",
+      "file": "03_action__sparkle_clap.webm",
+      "group": "action",
+      "chain": null,
+      "chain_order": null,
+      "role": "oneshot_stand",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "两眼放光鼓掌：头周炸出金色星星惊喜拍手鼓掌点头后回正",
+      "fps": 24,
+      "frames": 95,
+      "duration_sec": 3.96,
+      "canvas_size": [
+        720,
+        720
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
+      "bbox": {
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
+      },
+      "headBox": {
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
+      },
+      "size_kb": 523.4
+    },
+    {
+      "name": "04_emote__wave_hello",
+      "file": "04_emote__wave_hello.webm",
       "group": "emote",
       "chain": null,
       "chain_order": null,
@@ -572,7 +518,7 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "v2 纯Q招手：友好抬手挥手微笑后恢复站立",
+      "desc": "挥手打招呼：抬手微笑挥手友好打招呼后回正",
       "fps": 24,
       "frames": 119,
       "duration_sec": 4.96,
@@ -598,8 +544,8 @@
       "size_kb": 537.8
     },
     {
-      "name": "06_emote__cheer_jump",
-      "file": "06_emote__cheer_jump.webm",
+      "name": "04_emote__cheer_jump",
+      "file": "04_emote__cheer_jump.webm",
       "group": "emote",
       "chain": null,
       "chain_order": null,
@@ -612,7 +558,7 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "v2 纯Q欢呼：双臂高举欢呼轻跳落地恢复站立",
+      "desc": "欢呼雀跃：高举双拳原地跳起欢呼大笑、落地微笑回正",
       "fps": 24,
       "frames": 119,
       "duration_sec": 4.96,
@@ -638,12 +584,12 @@
       "size_kb": 737.5
     },
     {
-      "name": "06_emote__tease_giggle_heart",
-      "file": "06_emote__tease_giggle_heart.webm",
+      "name": "04_emote__shy_sway",
+      "file": "04_emote__shy_sway.webm",
       "group": "emote",
       "chain": null,
       "chain_order": null,
-      "role": "oneshot_stand_merged",
+      "role": "oneshot_stand",
       "loop": false,
       "hold_last_frame": false,
       "prev_states": [
@@ -652,7 +598,7 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "v2 纯Q害羞开心：脸红害羞微笑轻晃后恢复站立",
+      "desc": "害羞开心撒娇：双手捧胸弯眼眯笑左右轻晃撒娇后回正",
       "fps": 24,
       "frames": 119,
       "duration_sec": 4.96,
@@ -678,12 +624,12 @@
       "size_kb": 589.7
     },
     {
-      "name": "06_emote__angry_pout_stomp",
-      "file": "06_emote__angry_pout_stomp.webm",
+      "name": "04_emote__startled_jump",
+      "file": "04_emote__startled_jump.webm",
       "group": "emote",
       "chain": null,
       "chain_order": null,
-      "role": "oneshot_stand_merged",
+      "role": "oneshot_stand",
       "loop": false,
       "hold_last_frame": false,
       "prev_states": [
@@ -692,7 +638,47 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "v2 纯Q生气跺脚：正面鼓腮叉腰交替跺脚后恢复站立",
+      "desc": "吓一跳回神：轻震微跳呆毛竖起吃惊回神后微笑回正",
+      "fps": 24,
+      "frames": 95,
+      "duration_sec": 3.96,
+      "canvas_size": [
+        720,
+        720
+      ],
+      "anchor_center_x": 360.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
+      "bbox": {
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
+      },
+      "headBox": {
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
+      },
+      "size_kb": 519.8
+    },
+    {
+      "name": "04_emote__pout_stomp",
+      "file": "04_emote__pout_stomp.webm",
+      "group": "emote",
+      "chain": null,
+      "chain_order": null,
+      "role": "oneshot_stand",
+      "loop": false,
+      "hold_last_frame": false,
+      "prev_states": [
+        "01_idle__stand_loop"
+      ],
+      "next_states": [
+        "01_idle__stand_loop"
+      ],
+      "desc": "叉腰鼓腮跺脚：正面叉腰鼓腮帮嘟嘴生气跺脚后松手回正",
       "fps": 24,
       "frames": 119,
       "duration_sec": 4.96,
@@ -718,12 +704,12 @@
       "size_kb": 737.8
     },
     {
-      "name": "06_emote__cry_calm",
-      "file": "06_emote__cry_calm.webm",
+      "name": "04_emote__flustered_sigh",
+      "file": "04_emote__flustered_sigh.webm",
       "group": "emote",
       "chain": null,
       "chain_order": null,
-      "role": "oneshot_stand_merged",
+      "role": "oneshot_stand",
       "loop": false,
       "hold_last_frame": false,
       "prev_states": [
@@ -732,7 +718,7 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "v2 纯Q报错：慌乱摆手轻叹气后平复恢复站立",
+      "desc": "慌张捂脸叹气：双手捂脸惊慌随后闭眼轻叹平复回正",
       "fps": 24,
       "frames": 119,
       "duration_sec": 4.96,
@@ -758,12 +744,12 @@
       "size_kb": 597.3
     },
     {
-      "name": "06_emote__call_then_sad",
-      "file": "06_emote__call_then_sad.webm",
+      "name": "04_emote__call_then_droop",
+      "file": "04_emote__call_then_droop.webm",
       "group": "emote",
       "chain": null,
       "chain_order": null,
-      "role": "oneshot_stand_merged",
+      "role": "oneshot_stand",
       "loop": false,
       "hold_last_frame": false,
       "prev_states": [
@@ -772,7 +758,7 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "v2 纯Q呼唤失落：期待招手呼唤后耷拉猫耳委屈低头、再振作微笑恢复站立",
+      "desc": "招手落空委屈：先期待招手呼唤、无人应答后耷拉猫耳委屈低头再回正",
       "fps": 24,
       "frames": 119,
       "duration_sec": 4.96,

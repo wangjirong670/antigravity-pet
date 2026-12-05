@@ -159,11 +159,7 @@ async function bootstrap(): Promise<void> {
   }
 
   const CHAIN_PREFETCH_NEXT: Partial<Record<AnimationId, AnimationId>> = {
-    '02_coding__01_enter_from_stand': '02_coding__02_loop',
-    '02_coding__02_loop': '02_coding__03_exit_to_stand',
-    '03_reading__01_enter_from_stand': '03_reading__02_loop',
-    '03_reading__02_loop': '03_reading__03_exit_to_stand',
-    '04_sleep__01_enter_from_stand': '04_sleep__02_exit_to_stand'
+    '02_sleep__01_doze_off': '02_sleep__02_wake_stretch'
   };
 
   function prefetchNextChainClip(clipId: AnimationId): void {
@@ -592,7 +588,7 @@ async function bootstrap(): Promise<void> {
     const hasAnimatedClip = Boolean(clipId && animationsMap[clipId]);
 
     // Waking from sleep (sleep_enter / sleep_holding): avoid stacking poke squash on the wake transition.
-    if (hasAnimatedClip && clipId === '04_sleep__01_enter_from_stand') {
+    if (hasAnimatedClip && clipId === '02_sleep__01_doze_off') {
       window.petApi.reportInteraction({ type: 'poke' });
       return;
     }

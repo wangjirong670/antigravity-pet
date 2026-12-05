@@ -20,24 +20,24 @@ export type IdleActionId = 'stretch' | 'yawn' | 'tail' | 'star_toss' | 'sit';
 
 export type AnimationId =
   | '01_idle__stand_loop'
-  | '02_coding__01_enter_from_stand'
-  | '02_coding__02_loop'
-  | '02_coding__03_exit_to_stand'
-  | '03_reading__01_enter_from_stand'
-  | '03_reading__02_loop'
-  | '03_reading__03_exit_to_stand'
-  | '04_sleep__01_enter_from_stand'
-  | '04_sleep__02_exit_to_stand'
-  | '05_action__inspect_magnifying_glass'
-  | '05_action__think_pose'
-  | '05_action__discover_point'
-  | '05_action__check_tablet'
-  | '06_emote__wave_friendly'
-  | '06_emote__cheer_jump'
-  | '06_emote__tease_giggle_heart'
-  | '06_emote__angry_pout_stomp'
-  | '06_emote__cry_calm'
-  | '06_emote__call_then_sad';
+  | '02_sleep__01_doze_off'
+  | '02_sleep__02_wake_stretch'
+  | '03_action__armfold_think'
+  | '03_action__visor_search'
+  | '03_action__confirm_cheer'
+  | '03_action__excited_pump'
+  | '03_action__cat_knead'
+  | '03_action__wipe_brow'
+  | '03_action__curious_tilt'
+  | '03_action__sneaky_peek'
+  | '03_action__sparkle_clap'
+  | '04_emote__wave_hello'
+  | '04_emote__cheer_jump'
+  | '04_emote__shy_sway'
+  | '04_emote__startled_jump'
+  | '04_emote__pout_stomp'
+  | '04_emote__flustered_sigh'
+  | '04_emote__call_then_droop';
 
 export interface ActiveClipDirective {
   clipId: AnimationId;

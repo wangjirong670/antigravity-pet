@@ -690,7 +690,7 @@ export class PetMediaStage {
         if (nextSlot.gen === nextGen && nextSlot.root.classList.contains('active')) {
           nextSlot.root.classList.remove('crossfade');
         }
-      }, 190);
+      }, 215);
     } else {
       nextSlot.root.classList.remove('leaving', 'crossfade');
       nextSlot.root.classList.add('active');
@@ -995,6 +995,24 @@ export class PetMediaStage {
           } catch {
             // muted autoplay can occasionally reject transiently; video frame is still ready
           }
+          // Wait for Chromium to commit the first decoded video frame to the compositor before fading in
+          if (seq === this.loadSeq && typeof video.requestVideoFrameCallback === 'function') {
+            await new Promise<void>((r) => {
+              let done = false;
+              const complete = () => {
+                if (done) return;
+                done = true;
+                window.clearTimeout(rvfcTimer);
+                r();
+              };
+              const rvfcTimer = window.setTimeout(complete, 120);
+              video.requestVideoFrameCallback(() => complete());
+            });
+          }
+        }
+        if (seq !== this.loadSeq) {
+          finish(null);
+          return;
         }
         finish({ layoutMode, naturalSize });
       };
