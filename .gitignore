@@ -8,5 +8,7 @@ __pycache__/
 *.log
 tools/probe-logs/
 tools/qa/
+character/v2_raw_mp4/
+character/v2_work/
 .DS_Store
 Thumbs.db
