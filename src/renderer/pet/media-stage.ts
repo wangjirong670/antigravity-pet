@@ -289,7 +289,7 @@ export class PetMediaStage {
           i > 0,
           committedInstanceId,
           loaded.naturalSize,
-          'crossfade'
+          directive.transition
         );
         return true;
       }
@@ -371,7 +371,7 @@ export class PetMediaStage {
     const nextGen = nextSlot.gen;
 
     if (useCrossfade) {
-      // Keep prevSlot locked at opacity:1 underneath (z-index: 1) while nextSlot fades in on top (z-index: 2).
+      // Short 75ms crossfade for explicit mid-action transitions (e.g. early sleep wake).
       const prevGen = prevSlot.gen;
       prevSlot.root.classList.remove('active', 'crossfade', 'prewarm', 'fade-out');
       prevSlot.root.classList.add('leaving');
@@ -385,7 +385,7 @@ export class PetMediaStage {
         if (toRelease.gen === prevGen && !toRelease.root.classList.contains('active')) {
           toRelease.root.classList.add('fade-out');
         }
-      }, 155);
+      }, 75);
       window.setTimeout(() => {
         if (toRelease.gen === prevGen && !toRelease.root.classList.contains('active')) {
           toRelease.root.classList.remove('leaving', 'fade-out', 'crossfade', 'prewarm');
@@ -394,13 +394,20 @@ export class PetMediaStage {
         if (nextSlot.gen === nextGen && nextSlot.root.classList.contains('active')) {
           nextSlot.root.classList.remove('crossfade');
         }
-      }, 215);
+      }, 125);
     } else {
+      // Atomic same-frame cut once prewarmed first frame is committed: zero ghosting, zero white flash.
+      const prevGen = prevSlot.gen;
       nextSlot.root.classList.remove('prewarm', 'leaving', 'fade-out', 'crossfade');
       nextSlot.root.classList.add('active');
       if (this.hasRenderedAny && prevIndex !== nextIndex) {
         prevSlot.root.classList.remove('active', 'leaving', 'fade-out', 'crossfade', 'prewarm');
-        this.releaseSlotMedia(prevSlot);
+        const toRelease = prevSlot;
+        window.requestAnimationFrame(() => {
+          if (toRelease.gen === prevGen && !toRelease.root.classList.contains('active')) {
+            this.releaseSlotMedia(toRelease);
+          }
+        });
       }
     }
 
