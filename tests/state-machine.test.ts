@@ -126,7 +126,7 @@ describe('SessionAggregator & PetStateMachine', () => {
     expect(sm.getSnapshot().clip?.clipId).toBe('04_sleep__01_enter_from_stand');
     expect(sm.getSnapshot().clip?.instanceId).toBe(holdId); // frozen on frame 0143
 
-    // Agent work arrives while sleeping: MUST play full 6s wake before starting coding_cycle!
+    // Agent work arrives while sleeping: MUST play full ~5s wake before starting coding_cycle!
     sm.setAggregated(
       { state: 'coding', isConnected: true, activeSessionCount: 1, tooltipText: '写代码中' },
       1_210_000
@@ -134,12 +134,12 @@ describe('SessionAggregator & PetStateMachine', () => {
     expect(sm.getSnapshot().state).toBe('wake');
     expect(sm.getSnapshot().clip?.clipId).toBe('04_sleep__02_exit_to_stand');
 
-    // Still waking at +5.9s
-    sm.tick(1_215_900);
+    // Still waking at +4.9s
+    sm.tick(1_214_900);
     expect(sm.getSnapshot().clip?.clipId).toBe('04_sleep__02_exit_to_stand');
 
-    // At +6.0s wake finishes -> immediately enters coding_cycle #1
-    sm.tick(1_216_000);
+    // At +4.96s wake finishes -> immediately enters coding_cycle #1
+    sm.tick(1_214_960);
     expect(sm.getSnapshot().clip?.clipId).toBe('02_coding__01_enter_from_stand');
   });
 
@@ -360,13 +360,13 @@ describe('SessionAggregator & PetStateMachine', () => {
       10_000
     );
     expect(seqStart.clip?.clipId).toBe('02_coding__01_enter_from_stand');
-    sm.tick(14_000);
+    sm.tick(13_960);
     expect(sm.getSnapshot().clip?.clipId).toBe('02_coding__02_loop');
-    sm.tick(17_080); // still in 2nd loop cycle
+    sm.tick(18_920); // still in 2nd loop cycle
     expect(sm.getSnapshot().clip?.clipId).toBe('02_coding__02_loop');
-    sm.tick(20_160); // 2 cycles done -> exit
+    sm.tick(23_880); // 2 cycles done -> exit
     expect(sm.getSnapshot().clip?.clipId).toBe('02_coding__03_exit_to_stand');
-    sm.tick(24_160); // exit done -> idle
+    sm.tick(27_840); // exit done -> idle
     expect(sm.getSnapshot().clip?.clipId).toBe('01_idle__stand_loop');
     expect(sm.getManualPose()).toBeNull();
   });

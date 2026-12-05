@@ -49,6 +49,50 @@ V2_CLIP_MAP: dict[str, tuple[str, str]] = {
         "06_emote__angry_pout_stomp",
         "v2 纯Q生气跺脚：正面鼓腮叉腰交替跺脚后恢复站立",
     ),
+    "11_searching__look_around": (
+        "05_action__inspect_magnifying_glass",
+        "v2 纯Q查探：抬手搭眉梢左右好奇张望搜寻后恢复站立",
+    ),
+    "12_running__status_check": (
+        "05_action__check_tablet",
+        "v2 纯Q运行核查：专注盯前方轻快虚空点按、满意点头小握拳后恢复站立",
+    ),
+    "13_waiting_sad__call_droop": (
+        "06_emote__call_then_sad",
+        "v2 纯Q呼唤失落：期待招手呼唤后耷拉猫耳委屈低头、再振作微笑恢复站立",
+    ),
+    "14_coding__01_enter": (
+        "02_coding__01_enter_from_stand",
+        "v2 纯Q敲代码入场：精神抖擞双手握拳加油打气进入专注干活态",
+    ),
+    "15_coding__02_loop": (
+        "02_coding__02_loop",
+        "v2 纯Q敲代码循环：微前倾双手胸前欢快快速敲字、轻晃脑袋与猫尾",
+    ),
+    "16_coding__03_exit": (
+        "02_coding__03_exit_to_stand",
+        "v2 纯Q敲代码收工：抬手轻擦额头松一口气、满意微笑恢复站立",
+    ),
+    "17_reading__01_enter": (
+        "03_reading__01_enter_from_stand",
+        "v2 纯Q阅读入场：好奇微前倾双手轻合胸前进入专注研读态",
+    ),
+    "18_reading__02_loop": (
+        "03_reading__02_loop",
+        "v2 纯Q阅读循环：专注左右扫读文档、若有所思轻点头与柔和眨眼",
+    ),
+    "19_reading__03_exit": (
+        "03_reading__03_exit_to_stand",
+        "v2 纯Q阅读恍然大悟：眼前一亮开心轻拍小手点头、微笑恢复站立",
+    ),
+    "20_sleep__01_enter": (
+        "04_sleep__01_enter_from_stand",
+        "v2 纯Q入睡：犯困揉眼小打哈欠后闭眼低头站立打瞌睡（末帧静帧保持）",
+    ),
+    "21_sleep__02_exit": (
+        "04_sleep__02_exit_to_stand",
+        "v2 纯Q醒来：从闭眼打瞌睡睁眼高举双臂伸大懒腰、微笑恢复站立",
+    ),
 }
 
 
@@ -117,6 +161,25 @@ def deploy(src_dir: Path = STEP04_DIR, remove_replaced_webp: bool = True) -> int
             f"[deploy_to_app] {src_file.name} -> {dst_file.name} "
             f"({w}x{h} @ {fps_int}fps, {dur_rounded}s, {size_bytes / 1024:.1f} KB)"
         )
+
+    # If all animations now share the same v2 square canvas, sync top-level canvas/anchor/preset
+    all_anims = manifest.get("animations", [])
+    if all_anims and all(str(a.get("file", "")).endswith(".webm") for a in all_anims):
+        sizes = {tuple(a.get("canvas_size", [])) for a in all_anims}
+        if len(sizes) == 1:
+            cw, ch = next(iter(sizes))
+            feet_y = round(ch * (1005.0 / 1080.0), 1)
+            manifest["canvas"] = {"width": cw, "height": ch}
+            manifest["anchor"] = {
+                "centerX": round(cw * 0.5, 1),
+                "footYStand": feet_y,
+                "footYSit": feet_y,
+            }
+            manifest["preset"] = {
+                "scale": 1.0,
+                "fps": 24,
+                "mode": "v2-greenscreen-vp9-webm",
+            }
 
     MANIFEST_PATH.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",

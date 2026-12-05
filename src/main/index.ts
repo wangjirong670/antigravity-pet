@@ -92,12 +92,12 @@ interface DemoActionItem {
 }
 
 const DEMO_ACTION_GROUPS: Array<DemoActionItem | 'separator'> = [
-  { label: '待机 · [v2] 站立微笑循环', clipId: '01_idle__stand_loop', bubbleGroup: 'idle' },
-  { label: '睡眠 · 揉眼入睡（末帧保持）', clipId: '04_sleep__01_enter_from_stand', bubbleGroup: 'sleep' },
-  { label: '醒来 · 起身伸懒腰', clipId: '04_sleep__02_exit_to_stand', bubbleGroup: 'wake' },
+  { label: '待机 · 站立微笑循环', clipId: '01_idle__stand_loop', bubbleGroup: 'idle' },
+  { label: '睡眠 · 揉眼闭眼打瞌睡（末帧保持）', clipId: '04_sleep__01_enter_from_stand', bubbleGroup: 'sleep' },
+  { label: '醒来 · 睁眼高举伸懒腰', clipId: '04_sleep__02_exit_to_stand', bubbleGroup: 'wake' },
   'separator',
   {
-    label: '敲代码 · 完整链路（入场→循环→退场）',
+    label: '敲代码 · 完整链路（打气→打字→擦汗）',
     sequence: [
       '02_coding__01_enter_from_stand',
       '02_coding__02_loop',
@@ -106,7 +106,7 @@ const DEMO_ACTION_GROUPS: Array<DemoActionItem | 'separator'> = [
     bubbleGroup: 'coding'
   },
   {
-    label: '看书 · 完整链路（入场→循环→退场）',
+    label: '看书 · 完整链路（入戏→扫读→恍然大悟）',
     sequence: [
       '03_reading__01_enter_from_stand',
       '03_reading__02_loop',
@@ -115,17 +115,17 @@ const DEMO_ACTION_GROUPS: Array<DemoActionItem | 'separator'> = [
     bubbleGroup: 'reading'
   },
   'separator',
-  { label: '动作 · 放大镜查探', clipId: '05_action__inspect_magnifying_glass', bubbleGroup: 'searching' },
-  { label: '动作 · [v2] 托下巴思考', clipId: '05_action__think_pose', bubbleGroup: 'thinking' },
-  { label: '动作 · [v2] 被戳受惊张望', clipId: '05_action__discover_point', bubbleGroup: 'waiting_user' },
-  { label: '动作 · 掏平板看状态', clipId: '05_action__check_tablet', bubbleGroup: 'running' },
+  { label: '动作 · 抬手眺望查探', clipId: '05_action__inspect_magnifying_glass', bubbleGroup: 'searching' },
+  { label: '动作 · 托下巴思考', clipId: '05_action__think_pose', bubbleGroup: 'thinking' },
+  { label: '动作 · 被戳受惊张望', clipId: '05_action__discover_point', bubbleGroup: 'waiting_user' },
+  { label: '动作 · 专注核查状态', clipId: '05_action__check_tablet', bubbleGroup: 'running' },
   'separator',
-  { label: '情绪 · [v2] 友好招手微笑', clipId: '06_emote__wave_friendly', bubbleGroup: 'greeting' },
-  { label: '情绪 · [v2] 双臂欢呼轻跳', clipId: '06_emote__cheer_jump', bubbleGroup: 'celebrate' },
-  { label: '情绪 · [v2] 脸红害羞开心', clipId: '06_emote__tease_giggle_heart', bubbleGroup: 'idle_action' },
-  { label: '情绪 · [v2] 正面叉腰跺脚', clipId: '06_emote__angry_pout_stomp', bubbleGroup: 'angry' },
-  { label: '情绪 · [v2] 慌乱摆手叹气', clipId: '06_emote__cry_calm', bubbleGroup: 'error' },
-  { label: '情绪 · 热情呼唤→失落委屈', clipId: '06_emote__call_then_sad', bubbleGroup: 'waiting_user_maybe' }
+  { label: '情绪 · 友好招手微笑', clipId: '06_emote__wave_friendly', bubbleGroup: 'greeting' },
+  { label: '情绪 · 双臂欢呼轻跳', clipId: '06_emote__cheer_jump', bubbleGroup: 'celebrate' },
+  { label: '情绪 · 脸红害羞开心', clipId: '06_emote__tease_giggle_heart', bubbleGroup: 'idle_action' },
+  { label: '情绪 · 正面叉腰跺脚', clipId: '06_emote__angry_pout_stomp', bubbleGroup: 'angry' },
+  { label: '情绪 · 慌乱摆手叹气', clipId: '06_emote__cry_calm', bubbleGroup: 'error' },
+  { label: '情绪 · 期待呼唤→委屈低落', clipId: '06_emote__call_then_sad', bubbleGroup: 'waiting_user_maybe' }
 ];
 
 function createFallbackStarIcon(colorRgb: [number, number, number]) {

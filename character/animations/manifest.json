@@ -3,19 +3,16 @@
   "preset": {
     "scale": 1.0,
     "fps": 24,
-    "clean_holes": true,
-    "color_match": true,
-    "chain_align": true,
-    "mode": "clean-reencode"
+    "mode": "v2-greenscreen-vp9-webm"
   },
   "canvas": {
     "width": 720,
-    "height": 938
+    "height": 720
   },
   "anchor": {
     "centerX": 360.0,
-    "footYStand": 868.0,
-    "footYSit": 881.0
+    "footYStand": 670.0,
+    "footYSit": 670.0
   },
   "chains": {
     "coding_cycle": [
@@ -80,7 +77,7 @@
     },
     {
       "name": "02_coding__01_enter_from_stand",
-      "file": "02_coding__01_enter_from_stand.webp",
+      "file": "02_coding__01_enter_from_stand.webm",
       "group": "work_coding",
       "chain": "coding_cycle",
       "chain_order": 1,
@@ -93,34 +90,34 @@
       "next_states": [
         "02_coding__02_loop"
       ],
-      "desc": "敲电脑入场：站立轻跳经紫白烟雾+四芒星变为坐椅使用笔记本",
+      "desc": "v2 纯Q敲代码入场：精神抖擞双手握拳加油打气进入专注干活态",
       "fps": 24,
-      "frames": 96,
-      "duration_sec": 4.0,
+      "frames": 95,
+      "duration_sec": 3.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 113,
-        "y": 141,
-        "width": 494,
-        "height": 727
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 186,
-        "y": 141,
-        "width": 349,
-        "height": 305
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 7353.4
+      "size_kb": 640.4
     },
     {
       "name": "02_coding__02_loop",
-      "file": "02_coding__02_loop.webp",
+      "file": "02_coding__02_loop.webm",
       "group": "work_coding",
       "chain": "coding_cycle",
       "chain_order": 2,
@@ -134,34 +131,34 @@
         "02_coding__02_loop",
         "02_coding__03_exit_to_stand"
       ],
-      "desc": "敲电脑待机循环：坐小圆凳敲击笔记本，双脚轻晃与专注眨眼",
+      "desc": "v2 纯Q敲代码循环：微前倾双手胸前欢快快速敲字、轻晃脑袋与猫尾",
       "fps": 24,
-      "frames": 74,
-      "duration_sec": 3.08,
+      "frames": 119,
+      "duration_sec": 4.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 124,
-        "y": 186,
-        "width": 473,
-        "height": 695
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 193,
-        "y": 186,
-        "width": 334,
-        "height": 292
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 5572.7
+      "size_kb": 645.5
     },
     {
       "name": "02_coding__03_exit_to_stand",
-      "file": "02_coding__03_exit_to_stand.webp",
+      "file": "02_coding__03_exit_to_stand.webm",
       "group": "work_coding",
       "chain": "coding_cycle",
       "chain_order": 3,
@@ -174,34 +171,34 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "敲电脑退场：坐椅抱笔记本经紫白烟雾+四芒星变回站立微笑",
+      "desc": "v2 纯Q敲代码收工：抬手轻擦额头松一口气、满意微笑恢复站立",
       "fps": 24,
-      "frames": 96,
-      "duration_sec": 4.0,
+      "frames": 95,
+      "duration_sec": 3.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 124,
-        "y": 186,
-        "width": 473,
-        "height": 695
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 193,
-        "y": 186,
-        "width": 334,
-        "height": 292
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 7156.0
+      "size_kb": 510.8
     },
     {
       "name": "03_reading__01_enter_from_stand",
-      "file": "03_reading__01_enter_from_stand.webp",
+      "file": "03_reading__01_enter_from_stand.webm",
       "group": "work_reading",
       "chain": "reading_cycle",
       "chain_order": 1,
@@ -214,34 +211,34 @@
       "next_states": [
         "03_reading__02_loop"
       ],
-      "desc": "看书入场：站立轻跳经紫白烟雾+四芒星变为坐椅捧精装书阅读",
+      "desc": "v2 纯Q阅读入场：好奇微前倾双手轻合胸前进入专注研读态",
       "fps": 24,
-      "frames": 96,
-      "duration_sec": 4.0,
+      "frames": 95,
+      "duration_sec": 3.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 113,
-        "y": 142,
-        "width": 494,
-        "height": 726
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 186,
-        "y": 142,
-        "width": 348,
-        "height": 305
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 7986.0
+      "size_kb": 509.2
     },
     {
       "name": "03_reading__02_loop",
-      "file": "03_reading__02_loop.webp",
+      "file": "03_reading__02_loop.webm",
       "group": "work_reading",
       "chain": "reading_cycle",
       "chain_order": 2,
@@ -255,34 +252,34 @@
         "03_reading__02_loop",
         "03_reading__03_exit_to_stand"
       ],
-      "desc": "看书待机循环：坐小圆凳捧书专注阅读，双脚轻晃与翻页",
+      "desc": "v2 纯Q阅读循环：专注左右扫读文档、若有所思轻点头与柔和眨眼",
       "fps": 24,
-      "frames": 96,
-      "duration_sec": 4.0,
+      "frames": 119,
+      "duration_sec": 4.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 124,
-        "y": 186,
-        "width": 473,
-        "height": 695
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 193,
-        "y": 186,
-        "width": 334,
-        "height": 292
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 8114.3
+      "size_kb": 478.0
     },
     {
       "name": "03_reading__03_exit_to_stand",
-      "file": "03_reading__03_exit_to_stand.webp",
+      "file": "03_reading__03_exit_to_stand.webm",
       "group": "work_reading",
       "chain": "reading_cycle",
       "chain_order": 3,
@@ -295,34 +292,34 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "看书退场：坐椅捧书经紫白烟雾+四芒星变回站立微笑",
+      "desc": "v2 纯Q阅读恍然大悟：眼前一亮开心轻拍小手点头、微笑恢复站立",
       "fps": 24,
-      "frames": 96,
-      "duration_sec": 4.0,
+      "frames": 95,
+      "duration_sec": 3.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 124,
-        "y": 185,
-        "width": 473,
-        "height": 695
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 193,
-        "y": 185,
-        "width": 334,
-        "height": 292
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 8078.3
+      "size_kb": 523.4
     },
     {
       "name": "04_sleep__01_enter_from_stand",
-      "file": "04_sleep__01_enter_from_stand.webp",
+      "file": "04_sleep__01_enter_from_stand.webm",
       "group": "sleep",
       "chain": "sleep_cycle",
       "chain_order": 1,
@@ -335,34 +332,34 @@
       "next_states": [
         "04_sleep__02_exit_to_stand"
       ],
-      "desc": "入睡过渡：站立犯困揉眼打哈欠→蹲下抱腿闭眼入睡（末帧可静帧保持睡眠状态）",
+      "desc": "v2 纯Q入睡：犯困揉眼小打哈欠后闭眼低头站立打瞌睡（末帧静帧保持）",
       "fps": 24,
-      "frames": 144,
-      "duration_sec": 6.0,
+      "frames": 119,
+      "duration_sec": 4.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 113,
-        "y": 142,
-        "width": 494,
-        "height": 726
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 186,
-        "y": 142,
-        "width": 348,
-        "height": 305
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 10826.0
+      "size_kb": 567.3
     },
     {
       "name": "04_sleep__02_exit_to_stand",
-      "file": "04_sleep__02_exit_to_stand.webp",
+      "file": "04_sleep__02_exit_to_stand.webm",
       "group": "sleep",
       "chain": "sleep_cycle",
       "chain_order": 2,
@@ -375,34 +372,34 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "醒来过渡：从蹲睡醒来睁眼站起、双臂高举伸懒腰打哈欠后恢复站立",
+      "desc": "v2 纯Q醒来：从闭眼打瞌睡睁眼高举双臂伸大懒腰、微笑恢复站立",
       "fps": 24,
-      "frames": 144,
-      "duration_sec": 6.0,
+      "frames": 119,
+      "duration_sec": 4.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 197,
-        "y": 208,
-        "width": 326,
-        "height": 479
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 245,
-        "y": 208,
-        "width": 230,
-        "height": 201
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 11183.4
+      "size_kb": 565.5
     },
     {
       "name": "05_action__inspect_magnifying_glass",
-      "file": "05_action__inspect_magnifying_glass.webp",
+      "file": "05_action__inspect_magnifying_glass.webm",
       "group": "action",
       "chain": null,
       "chain_order": null,
@@ -415,30 +412,30 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "放大镜查探：右手拿出圆形放大镜凑近查看并眨眼后收回",
+      "desc": "v2 纯Q查探：抬手搭眉梢左右好奇张望搜寻后恢复站立",
       "fps": 24,
-      "frames": 96,
-      "duration_sec": 4.0,
+      "frames": 119,
+      "duration_sec": 4.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 113,
-        "y": 142,
-        "width": 494,
-        "height": 726
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 186,
-        "y": 142,
-        "width": 348,
-        "height": 305
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 8657.7
+      "size_kb": 649.7
     },
     {
       "name": "05_action__think_pose",
@@ -522,7 +519,7 @@
     },
     {
       "name": "05_action__check_tablet",
-      "file": "05_action__check_tablet.webp",
+      "file": "05_action__check_tablet.webm",
       "group": "action",
       "chain": null,
       "chain_order": null,
@@ -535,30 +532,30 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "检查平板：微侧身单手从身后掏出平板专注查看状态并眨眼后放回",
+      "desc": "v2 纯Q运行核查：专注盯前方轻快虚空点按、满意点头小握拳后恢复站立",
       "fps": 24,
-      "frames": 144,
-      "duration_sec": 6.0,
+      "frames": 119,
+      "duration_sec": 4.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 113,
-        "y": 142,
-        "width": 494,
-        "height": 726
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 186,
-        "y": 142,
-        "width": 348,
-        "height": 305
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 12147.2
+      "size_kb": 530.1
     },
     {
       "name": "06_emote__wave_friendly",
@@ -762,7 +759,7 @@
     },
     {
       "name": "06_emote__call_then_sad",
-      "file": "06_emote__call_then_sad.webp",
+      "file": "06_emote__call_then_sad.webm",
       "group": "emote",
       "chain": null,
       "chain_order": null,
@@ -775,30 +772,30 @@
       "next_states": [
         "01_idle__stand_loop"
       ],
-      "desc": "合并情绪微剧场：热情向前招手呼唤→垂手垂眼失落委屈→恢复站立",
+      "desc": "v2 纯Q呼唤失落：期待招手呼唤后耷拉猫耳委屈低头、再振作微笑恢复站立",
       "fps": 24,
-      "frames": 144,
-      "duration_sec": 6.0,
+      "frames": 119,
+      "duration_sec": 4.96,
       "canvas_size": [
         720,
-        938
+        720
       ],
       "anchor_center_x": 360.0,
-      "anchor_foot_y_stand": 868.0,
-      "anchor_foot_y_sit": 881.0,
+      "anchor_foot_y_stand": 670.0,
+      "anchor_foot_y_sit": 670.0,
       "bbox": {
-        "x": 113,
-        "y": 142,
-        "width": 494,
-        "height": 726
+        "x": 115,
+        "y": 70,
+        "width": 490,
+        "height": 600
       },
       "headBox": {
-        "x": 186,
-        "y": 142,
-        "width": 348,
-        "height": 305
+        "x": 158,
+        "y": 70,
+        "width": 403,
+        "height": 276
       },
-      "size_kb": 12426.2
+      "size_kb": 619.3
     }
   ]
 }

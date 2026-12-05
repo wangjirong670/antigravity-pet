@@ -202,7 +202,7 @@ describe('AssetLoader hot-reload & multi-format resolution', () => {
     const animManifest = loader.loadAnimationManifest();
     expect(animManifest).not.toBeNull();
     expect(animManifest!.animations.length).toBe(19);
-    expect(animManifest!.canvas).toEqual({ width: 720, height: 938 });
+    expect(animManifest!.canvas).toEqual({ width: 720, height: 720 });
 
     const { animations, hasEmptyFiles } = loader.resolveAllAnimations(animManifest);
     expect(hasEmptyFiles).toBe(false);
@@ -212,6 +212,6 @@ describe('AssetLoader hot-reload & multi-format resolution', () => {
     expect(animations['01_idle__stand_loop'].primary.url).toMatch(
       /^pet-asset:\/\/animations\/builtin\/01_idle__stand_loop\.webm\?v=\d+-\d+$/
     );
-    expect(animations['02_coding__02_loop'].primary.format).toBe('webp');
+    expect(Object.values(animations).every((a) => a.primary.format === 'webm')).toBe(true);
   });
 });

@@ -80,24 +80,24 @@ export const IDLE_ANIMATION_POOL: readonly AnimationId[] = [
 
 export const ANIMATION_DURATIONS_MS: Record<AnimationId, number> = {
   '01_idle__stand_loop': 5960,
-  '02_coding__01_enter_from_stand': 4000,
-  '02_coding__02_loop': 3080,
-  '02_coding__03_exit_to_stand': 4000,
-  '03_reading__01_enter_from_stand': 4000,
-  '03_reading__02_loop': 4000,
-  '03_reading__03_exit_to_stand': 4000,
-  '04_sleep__01_enter_from_stand': 6000,
-  '04_sleep__02_exit_to_stand': 6000,
-  '05_action__inspect_magnifying_glass': 4000,
+  '02_coding__01_enter_from_stand': 3960,
+  '02_coding__02_loop': 4960,
+  '02_coding__03_exit_to_stand': 3960,
+  '03_reading__01_enter_from_stand': 3960,
+  '03_reading__02_loop': 4960,
+  '03_reading__03_exit_to_stand': 3960,
+  '04_sleep__01_enter_from_stand': 4960,
+  '04_sleep__02_exit_to_stand': 4960,
+  '05_action__inspect_magnifying_glass': 4960,
   '05_action__think_pose': 4960,
   '05_action__discover_point': 3960,
-  '05_action__check_tablet': 6000,
+  '05_action__check_tablet': 4960,
   '06_emote__wave_friendly': 4960,
   '06_emote__cheer_jump': 4960,
   '06_emote__tease_giggle_heart': 4960,
   '06_emote__angry_pout_stomp': 4960,
   '06_emote__cry_calm': 4960,
-  '06_emote__call_then_sad': 6000
+  '06_emote__call_then_sad': 4960
 };
 
 export const ANIMATION_IS_LOOP: Record<AnimationId, boolean> = {
