@@ -170,7 +170,7 @@ export class PetMediaStage {
       Math.abs(motion.scaleY - 1) < 1e-4;
 
     if (isIdentity) {
-      this.rigEl.style.transform = 'none';
+      this.rigEl.style.transform = 'translate3d(0, 0, 0)';
     } else {
       const originX = layout.pivotX - snappedLeft;
       const originY = layout.pivotY - snappedTop;
@@ -371,19 +371,24 @@ export class PetMediaStage {
     const nextGen = nextSlot.gen;
 
     if (useCrossfade) {
-      // Keep prevSlot fully opaque underneath (z-index: 1) while nextSlot fades in on top (z-index: 2).
+      // Keep prevSlot locked at opacity:1 underneath (z-index: 1) while nextSlot fades in on top (z-index: 2).
       const prevGen = prevSlot.gen;
-      prevSlot.root.classList.remove('active', 'crossfade');
+      prevSlot.root.classList.remove('active', 'crossfade', 'prewarm', 'fade-out');
       prevSlot.root.classList.add('leaving');
 
-      nextSlot.root.classList.remove('leaving', 'active', 'crossfade');
+      nextSlot.root.classList.remove('prewarm', 'leaving', 'fade-out', 'active', 'crossfade');
       void nextSlot.root.offsetWidth;
       nextSlot.root.classList.add('crossfade', 'active');
 
       const toRelease = prevSlot;
       window.setTimeout(() => {
         if (toRelease.gen === prevGen && !toRelease.root.classList.contains('active')) {
-          toRelease.root.classList.remove('leaving', 'crossfade');
+          toRelease.root.classList.add('fade-out');
+        }
+      }, 155);
+      window.setTimeout(() => {
+        if (toRelease.gen === prevGen && !toRelease.root.classList.contains('active')) {
+          toRelease.root.classList.remove('leaving', 'fade-out', 'crossfade', 'prewarm');
           this.releaseSlotMedia(toRelease);
         }
         if (nextSlot.gen === nextGen && nextSlot.root.classList.contains('active')) {
@@ -391,10 +396,10 @@ export class PetMediaStage {
         }
       }, 215);
     } else {
-      nextSlot.root.classList.remove('leaving', 'crossfade');
+      nextSlot.root.classList.remove('prewarm', 'leaving', 'fade-out', 'crossfade');
       nextSlot.root.classList.add('active');
       if (this.hasRenderedAny && prevIndex !== nextIndex) {
-        prevSlot.root.classList.remove('active', 'leaving', 'crossfade');
+        prevSlot.root.classList.remove('active', 'leaving', 'fade-out', 'crossfade', 'prewarm');
         this.releaseSlotMedia(prevSlot);
       }
     }
@@ -439,8 +444,9 @@ export class PetMediaStage {
   }
 
   private resetSlot(slot: MediaSlot): void {
+    slot.gen += 1;
     this.clearSlotVideoBinding(slot);
-    slot.root.classList.remove('active', 'leaving', 'crossfade');
+    slot.root.classList.remove('active', 'leaving', 'fade-out', 'crossfade', 'prewarm');
     slot.video.classList.add('hidden');
     slot.video.pause();
     slot.video.removeAttribute('src');
@@ -456,9 +462,13 @@ export class PetMediaStage {
     clipBinding: VideoClipBinding
   ): Promise<{ naturalSize: { width: number; height: number } } | null> {
     return new Promise((resolve) => {
+      // Claim slot generation immediately so any pending release timer from a prior switch cannot wipe it.
+      slot.gen += 1;
       this.clearSlotVideoBinding(slot);
+      slot.root.classList.remove('active', 'leaving', 'fade-out', 'crossfade', 'prewarm');
 
       const video = slot.video;
+      let readyStarted = false;
       let settled = false;
       const cleanup = () => {
         video.oncanplay = null;
@@ -470,12 +480,16 @@ export class PetMediaStage {
         if (settled) return;
         settled = true;
         cleanup();
+        if (!result) {
+          slot.root.classList.remove('prewarm');
+        }
         resolve(result);
       };
 
       const timer = window.setTimeout(() => finish(null), VIDEO_LOAD_TIMEOUT_MS);
 
       const handleReady = async () => {
+        if (readyStarted || settled) return;
         if (seq !== this.loadSeq) {
           finish(null);
           return;
@@ -483,11 +497,14 @@ export class PetMediaStage {
         if (video.videoWidth <= 0 || video.videoHeight <= 0) {
           return;
         }
+        readyStarted = true;
         const naturalSize = { width: video.videoWidth, height: video.videoHeight };
         applyContainHeightRect(video, naturalSize, this.lastStageCanvasSize);
         video.classList.remove('hidden');
         slot.hasVideo = true;
         slot.naturalSize = naturalSize;
+        // Prewarm with non-zero opacity behind the active slot so Chromium uploads the filtered first video frame immediately.
+        slot.root.classList.add('prewarm');
 
         const binding: VideoClipBinding = { ...clipBinding };
         slot.videoClipBinding = binding;
