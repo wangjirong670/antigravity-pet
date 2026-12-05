@@ -1,4 +1,4 @@
-"""Step 02: HSV hue-range green-screen keying with despill -> transparent VP9 WebM."""
+"""Step 02: Continuous soft color-difference green-screen keying + despill -> high-quality VP9 WebM."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
+from scipy.ndimage import gaussian_filter
 
 from common import (
     DEFAULT_WORKERS,
@@ -20,14 +21,20 @@ from common import (
     read_exact,
 )
 
-# HSV green-screen keying thresholds (AGENTS.md §3.2, tuned to protect ~180° cyan highlights)
+# Continuous HSV + green-dominance keying thresholds (protects ~180° cyan highlights)
 GREEN_HUE_MIN = 75.0
 GREEN_HUE_MAX = 150.0
-SAT_MIN = 0.14
-VAL_MIN = 0.12
-HUE_FEATHER = 6.0
+HUE_FEATHER = 8.0
+SAT_RAMP_LO = 0.10
+SAT_RAMP_HI = 0.28
+VAL_RAMP_LO = 0.10
+VAL_RAMP_HI = 0.25
+GREEN_DOM_LO = 0.05
+GREEN_DOM_HI = 0.33
 DESPILL_HUE_MIN = 70.0
-DESPILL_HUE_MAX = 158.0
+DESPILL_HUE_MAX = 160.0
+DESPILL_FEATHER = 6.0
+STEP02_CRF = 12
 
 
 def _rgb_to_hsv(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -57,23 +64,24 @@ def _rgb_to_hsv(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 def _despill_rgb(
     frame: np.ndarray,
     hue: np.ndarray,
-    alpha: np.ndarray,
+    alpha_f: np.ndarray,
 ) -> np.ndarray:
-    """Suppress green spill on foreground edges and semi-transparent fringes.
-
-    Clamps green channel to max(R, B) on semi-transparent edges and green-tinted
-    pixels within [DESPILL_HUE_MIN, DESPILL_HUE_MAX] so white cuffs/socks/hair
-    have zero green halo while leaving warm yellows (hue <= 65) untouched.
-    """
+    """Smoothly suppress green spill on green hues and semi-transparent edges."""
     out = frame.copy()
     r = out[..., 0].astype(np.float32)
     g = out[..., 1].astype(np.float32)
     b = out[..., 2].astype(np.float32)
 
     rb_max = np.maximum(r, b)
-    edge_or_green = (alpha < 255) | ((hue >= DESPILL_HUE_MIN) & (hue <= DESPILL_HUE_MAX))
-    mask = edge_or_green & (g > rb_max)
-    out[..., 1] = np.where(mask, rb_max, g).astype(np.uint8)
+    hue_w = np.clip((hue - (DESPILL_HUE_MIN - DESPILL_FEATHER)) / DESPILL_FEATHER, 0.0, 1.0) * np.clip(
+        ((DESPILL_HUE_MAX + DESPILL_FEATHER) - hue) / DESPILL_FEATHER, 0.0, 1.0
+    )
+    edge_w = np.clip((0.99 - alpha_f) / 0.20, 0.0, 1.0)
+    weight = np.maximum(hue_w, edge_w)
+
+    g_clamped = np.minimum(g, rb_max)
+    g_out = g * (1.0 - weight) + g_clamped * weight
+    out[..., 1] = np.clip(g_out, 0, 255).astype(np.uint8)
     return out
 
 
@@ -93,9 +101,8 @@ def _rgb_to_yuv420(frame: np.ndarray, width: int, height: int) -> tuple[np.ndarr
 
 
 def convert_video(src: Path, dst: Path) -> tuple[int, int]:
-    """Key green screen out of src MP4 and write transparent VP9 WebM to dst."""
+    """Key green screen out of src MP4 with continuous soft matte and write VP9+Alpha WebM."""
     w, h, fps, _ = probe_video(src)
-    # Ensure even dimensions for yuva420p
     w_even = (w // 2) * 2
     h_even = (h // 2) * 2
 
@@ -139,7 +146,7 @@ def convert_video(src: Path, dst: Path) -> tuple[int, int]:
             "-pix_fmt",
             "yuva420p",
             "-crf",
-            "30",
+            str(STEP02_CRF),
             "-b:v",
             "0",
             "-auto-alt-ref",
@@ -172,13 +179,23 @@ def convert_video(src: Path, dst: Path) -> tuple[int, int]:
             in_hue = np.clip((hue - lo) / HUE_FEATHER, 0.0, 1.0) * np.clip(
                 (hi - hue) / HUE_FEATHER, 0.0, 1.0
             )
-            # Soft feathering near SAT_MIN / VAL_MIN boundary for cleaner anti-aliased edges
-            sat_factor = np.clip((sat - (SAT_MIN - 0.04)) / 0.04, 0.0, 1.0)
-            val_factor = np.clip((val - (VAL_MIN - 0.04)) / 0.04, 0.0, 1.0)
-            bg_strength = in_hue * sat_factor * val_factor
-            alpha = np.clip((1.0 - bg_strength) * 255.0, 0, 255).astype(np.uint8)
+            sat_w = np.clip((sat - SAT_RAMP_LO) / (SAT_RAMP_HI - SAT_RAMP_LO), 0.0, 1.0)
+            val_w = np.clip((val - VAL_RAMP_LO) / (VAL_RAMP_HI - VAL_RAMP_LO), 0.0, 1.0)
 
-            despilled = _despill_rgb(frame, hue, alpha)
+            r_f = frame[..., 0].astype(np.float32) / 255.0
+            g_f = frame[..., 1].astype(np.float32) / 255.0
+            b_f = frame[..., 2].astype(np.float32) / 255.0
+            greenness = np.maximum(0.0, g_f - np.maximum(r_f, b_f))
+            bg_green = np.clip((greenness - GREEN_DOM_LO) / (GREEN_DOM_HI - GREEN_DOM_LO), 0.0, 1.0)
+
+            bg_strength = bg_green * in_hue * sat_w * val_w
+            alpha_f = 1.0 - bg_strength
+            # Smooth 2x2 yuv420p chroma stair-steps, then gently tighten contrast
+            alpha_f = gaussian_filter(alpha_f, sigma=0.65)
+            alpha_f = np.clip((alpha_f - 0.06) / 0.88, 0.0, 1.0)
+            alpha = np.clip(alpha_f * 255.0, 0, 255).astype(np.uint8)
+
+            despilled = _despill_rgb(frame, hue, alpha_f)
             y, u, v = _rgb_to_yuv420(despilled, w_even, h_even)
             p2.stdin.write(y.tobytes() + u.tobytes() + v.tobytes() + alpha.tobytes())
     finally:
@@ -224,7 +241,7 @@ def run(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Step 02: HSV green-screen keying + despill.")
+    parser = argparse.ArgumentParser(description="Step 02: Continuous soft green-screen keying + despill.")
     parser.add_argument("--src", type=Path, default=RAW_MP4_DIR)
     parser.add_argument("--out", type=Path, default=STEP02_DIR)
     parser.add_argument("--only", action="append", help="Process only matching clip stem(s).")

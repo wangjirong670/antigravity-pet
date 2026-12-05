@@ -8,7 +8,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import gaussian_filter, grey_dilation
 
 from common import (
     DEFAULT_FPS,
@@ -24,8 +24,8 @@ from common import (
 
 TARGET_W = 540
 TARGET_H = 540
-DEFAULT_CRF = 35
-DEFAULT_OUTLINE_PX = 2.5
+DEFAULT_CRF = 32
+DEFAULT_OUTLINE_PX = 2.0
 DEFAULT_OUTLINE_COLOR = "#1e1828"
 DEFAULT_CHOKE_LOW = 40
 
@@ -37,14 +37,21 @@ def _parse_hex_color(color: str) -> np.ndarray:
     return np.array([int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)], dtype=np.float32)
 
 
+def _circular_footprint(radius: int) -> np.ndarray:
+    yy, xx = np.ogrid[-radius : radius + 1, -radius : radius + 1]
+    return (xx * xx + yy * yy) <= (radius * radius)
+
+
 def _apply_choke_and_outline(
     rgba: np.ndarray,
     outline_px: float,
     outline_rgb: np.ndarray,
     choke_low: int,
+    footprint: np.ndarray | None,
 ) -> np.ndarray:
-    """Choke weak outer alpha fringe and composite foreground OVER an anti-aliased dark outline.
+    """Choke weak outer alpha fringe and composite foreground OVER a continuous grayscale-dilated outline.
 
+    Zero binary thresholding: preserves subpixel anti-aliased smoothness and temporal stability.
     Applied at 1080x1080 master resolution prior to Lanczos downscale to 540x540.
     """
     rgb = rgba[..., :3].astype(np.float32)
@@ -55,17 +62,19 @@ def _apply_choke_and_outline(
     else:
         fg_a = alpha_u8 / 255.0
 
-    if outline_px <= 0:
+    if outline_px <= 0 or footprint is None:
         out = np.empty_like(rgba)
         out[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
         out[..., 3] = np.clip(fg_a * 255.0, 0, 255).astype(np.uint8)
         return out
 
-    # Exact Euclidean distance from fg_a >= 0.5 silhouette for smooth subpixel outline
-    dist = distance_transform_edt(fg_a < 0.5)
-    outline_a = np.clip(outline_px + 0.5 - dist, 0.0, 1.0)
+    # Continuous grayscale dilation + Gaussian smoothing (zero binary stair-stepping)
+    a_base = gaussian_filter(fg_a, sigma=0.55)
+    dilated = grey_dilation(a_base, footprint=footprint)
+    outline_a = gaussian_filter(dilated, sigma=0.95)
+    outline_a = np.clip((outline_a - 0.05) / 0.85, 0.0, 1.0)
 
-    # Porter-Duff: choked foreground OVER anti-aliased outline
+    # Porter-Duff: choked foreground OVER continuous anti-aliased outline
     fg_a3 = fg_a[..., None]
     ol_a3 = outline_a[..., None]
     out_a = fg_a3 + ol_a3 * (1.0 - fg_a3)
@@ -125,11 +134,12 @@ def _encode_processed(
     outline_color: str,
     choke_low: int,
 ) -> None:
-    """Decode master RGBA, apply choke + anti-aliased outline at 1080p, optional loop-blend, then Lanczos 540p VP9+Alpha."""
+    """Decode master RGBA, apply choke + continuous soft outline at 1080p, optional loop-blend, then Lanczos 540p VP9+Alpha."""
     w, h, fps, _ = probe_video(src)
     if fps <= 0:
         fps = float(DEFAULT_FPS)
     outline_rgb = _parse_hex_color(outline_color)
+    footprint = _circular_footprint(max(1, int(round(outline_px)))) if outline_px > 0 else None
 
     p_dec = subprocess.Popen(
         [
@@ -159,7 +169,7 @@ def _encode_processed(
                 break
             rgba = np.frombuffer(buf, np.uint8).reshape(h, w, 4)
             if outline_px > 0 or choke_low > 0:
-                rgba = _apply_choke_and_outline(rgba, outline_px, outline_rgb, choke_low)
+                rgba = _apply_choke_and_outline(rgba, outline_px, outline_rgb, choke_low, footprint)
             else:
                 rgba = rgba.copy()
             frames.append(rgba)
@@ -282,7 +292,7 @@ def main() -> int:
     parser.add_argument("--only", action="append", help="Process only matching clip stem(s).")
     parser.add_argument("--crf", type=int, default=DEFAULT_CRF)
     parser.add_argument("--loop-blend", type=int, default=0, help="Crossfade last N frames into first N frames.")
-    parser.add_argument("--outline-px", type=float, default=DEFAULT_OUTLINE_PX, help="Outer outline width at 1080p (0 disables).")
+    parser.add_argument("--outline-px", type=float, default=DEFAULT_OUTLINE_PX, help="Outer outline radius at 1080p (0 disables).")
     parser.add_argument("--outline-color", default=DEFAULT_OUTLINE_COLOR, help="Outer outline hex color (default #1e1828).")
     parser.add_argument("--choke-low", type=int, default=DEFAULT_CHOKE_LOW, help="Clean weak fringe alpha < N (default 40).")
     parser.add_argument("--force", action="store_true", help="Re-encode even if valid output exists.")

@@ -171,7 +171,7 @@ def convert_video(src: Path, dst: Path, filter_complex: str) -> None:
         "-pix_fmt",
         "yuva420p",
         "-crf",
-        "30",
+        "12",
         "-b:v",
         "0",
         "-auto-alt-ref",
