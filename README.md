@@ -1,69 +1,155 @@
 # Antigravity Pet
 
-Gemini 娘桌面宠物 + Antigravity 状态指示器。角色停留在桌面角落，用表情、动作和本地台词反馈 Agent 的会话状态，也可以戳一戳、摸头或拎起来拖动。
+**Gemini 娘桌面宠物 + Antigravity 状态指示器**（Electron + TypeScript + Vue 3）。
+
+停留在桌面角落的 2.4 头身纯 Q 版 Gemini 娘，采用原生 **720p VP9 + Alpha 透明 `.webm`** 流畅动画与动态贴头台词气泡，实时反馈 Antigravity Agent 会话状态；无活动时会在桌面自娱自乐、揉眼打盹，戳一下还能 Q 弹互动或伸懒腰醒来。
 
 > **非官方粉丝二创项目，与 Google / Antigravity 官方无关。** 本项目不隶属于 Google，也未获得其官方背书。
 
+---
+
+## v0.2.0 核心亮点
+
+- **全量升级 720p VP9 透明视频动画**：19 条 24fps 透明 `.webm`（总计仅 **10.9 MB**），彻底告别旧版静态图与高体积 Animated WebP，Windows NSIS 安装包从 271 MB 瘦身至 **~90 MB**。
+- **4K HiDPI 清晰渲染与零残影切换**：
+  - 720×720 清晰度适配高分屏缩放，跨屏拖动自动重对齐物理像素（DPR）；
+  - 内置 `#pet-alpha-fix` SVG 滤镜消除 Chromium 解码 VP9 Alpha 时的 `1/255` 淡灰底框；
+  - 双槽位 `<video>` 后台预热 + 同帧原子切换，动作交接零闪白、零帧残留。
+- **19 条独立视觉动作与专属词条匹配**：每条待机小动作与情绪均配有对应画面台词（小猫踩奶、乖巧偷偷瞄、抱胸歪头好奇、擦汗松口气、两眼放光鼓掌、叉腰鼓腮跺脚等）。
+- **真实睡眠状态保持**：自然超时或右键手动哄睡后，播完揉眼犯困动画即冻结在闭眼末帧并飘出 `Zzz` 与轻柔呼吸，直到被戳醒或有新 Hook 活动到达才播伸大懒腰醒来。
+
+---
+
 ## 下载
 
-最新版见 [GitHub Releases](https://github.com/wangjirong670/antigravity-pet/releases/latest)：Windows x64 提供 NSIS 安装包与 ZIP 便携包；macOS DMG 需在 macOS 环境构建（见「构建与打包」）。
+最新版见 [GitHub Releases](https://github.com/wangjirong670/antigravity-pet/releases/latest)：
+- **Windows x64**：提供 NSIS 一键安装包（`Antigravity Pet Setup 0.2.0.exe`）与 ZIP 便携包（`Antigravity Pet-0.2.0-win.zip`）。
+- **macOS**：DMG 需在 macOS 环境本地构建（见「构建与打包」）。
 
-## 功能
+---
 
-- **状态响应**：通过本地 Hook 事件识别思考、编码、运行命令、等待用户、完成和错误等状态；尚未收到事件时，每 10 秒检测 Antigravity 进程并更新待命提示。
-- **互动**：透明区域鼠标穿透；单击戳、头部划动摸头、按住拖拽，松手后可受重力落回屏幕底边；双击尽力激活 Antigravity 主窗口，未找到时打开设置页。
-- **显示控制**：`Ctrl+滚轮` 缩放，`Ctrl+Alt+G` 显示 / 隐藏；断屏或分辨率变化后，掉出屏幕的桌宠会自动回到主屏右下角。
-- **托盘提醒**：托盘颜色随状态变化，等待用户操作时闪烁；右键菜单可切换免打扰、直播安全模式或打开设置。
-- **直播安全模式**：只使用安全台词，隐藏工具名、路径和错误详情。
-- **自定义热覆盖**：在应用数据目录的 `custom/` 中放置 `persona.json` 和 `sprites/`，即可覆盖内置台词与素材，无需重新打包。设置页可打开配置目录。
-- **持久化**：配置、按显示器记录的位置及开机自启设置保存在 `userData/config.json`。
+## 功能一览
+
+- **Antigravity 状态联动**：
+  - 通过本地 Hook 事件服务（默认 `127.0.0.1:47821`）识别 `thinking`、`running`、`searching`、`waiting_user`、`waiting_user_maybe`、`celebrate`、`celebrate_big`、`error` 等状态（`coding` / `reading` / `working` 已保留 Hook 采集与气泡提醒，专属动作待后续扩充）；
+  - 尚未收到 Hook 事件时，每 10 秒检测 Antigravity 进程状态并更新待命提示。
+- **自然互动与物理反馈**：
+  - **像素级鼠标穿透**：仅角色实体与气泡区域响应点击，透明背景完全穿透不挡操作；
+  - **戳一戳连击**：点击即刻触发 Q 弹挤压与微抖；1–2 下结算为「吓一跳回神」，连戳 3 下以上结算为「叉腰鼓腮跺脚」；
+  - **自由拖拽与多屏保护**：按住任意位置拖动摆放，断屏或分辨率变化时自动拉回可视安全区；
+  - **双击切窗**：双击尽量激活运行中的 Antigravity 主窗口，未检测到时打开设置页。
+- **贴头动态字幕气泡**：依据角色头顶锚点实时定位在猫耳上方，适配所有窗口预设与缩放比例。
+- **系统托盘与全屏优化**：
+  - 托盘图标状态角标随状态变色，等待用户确认时闪烁提醒；
+  - 右键菜单可直接体验全部 19 条动作、切换「免打扰模式」「直播安全模式」或打开设置；
+  - **全屏自动暂停**：检测到全屏游戏/视频时自动隐藏并释放窗口内存，退出全屏无缝恢复；
+  - 快捷键：`Ctrl + 滚轮` 实时无级缩放，`Ctrl + Alt + G` 快速显示 / 隐藏。
+- **直播安全模式**：仅展示安全台词，自动隐藏工具名、文件路径与错误详情。
+- **自定义热覆盖**：在应用数据目录（设置页可一键打开）的 `custom/` 下放置 `persona.json` 或 `custom/animations/*.webm`，即可热覆盖内置台词与动画，无需重新打包。
+
+---
+
+## 内置动画清单（19 条 720×720 VP9+Alpha）
+
+| 分组 | 动画 ID | 说明 |
+| :--- | :--- | :--- |
+| 待机 | `01_idle__stand_loop` | 乖巧站立待机（循环） |
+| 睡眠接力 | `02_sleep__01_doze_off` | 揉眼犯困入睡（末帧保持） |
+| 睡眠接力 | `02_sleep__02_wake_stretch` | 醒来伸大懒腰 |
+| 小动作 | `03_action__cat_knead` | 小猫踩奶 |
+| 小动作 | `03_action__sneaky_peek` | 乖巧偷偷瞄 |
+| 小动作 | `03_action__curious_tilt` | 抱胸歪头好奇 |
+| 小动作 | `03_action__excited_pump` | 元气惊喜加油 |
+| 小动作 | `03_action__sparkle_clap` | 两眼放光鼓掌 |
+| 小动作 | `03_action__wipe_brow` | 擦汗松口气 |
+| 小动作 | `03_action__armfold_think` | 抱臂歪头思索 |
+| 小动作 | `03_action__visor_search` | 搭手远眺张望 |
+| 小动作 | `03_action__confirm_cheer` | 点头确认加油 |
+| 情绪 | `04_emote__wave_hello` | 挥手打招呼 |
+| 情绪 | `04_emote__cheer_jump` | 欢呼雀跃 |
+| 情绪 | `04_emote__shy_sway` | 害羞开心撒娇 |
+| 情绪 | `04_emote__startled_jump` | 吓一跳回神 |
+| 情绪 | `04_emote__pout_stomp` | 叉腰鼓腮跺脚 |
+| 情绪 | `04_emote__flustered_sigh` | 慌张捂脸叹气 |
+| 情绪 | `04_emote__call_then_droop` | 招手落空委屈 |
+
+---
 
 ## 快速开始
 
-需要 Node.js 20+、npm，以及 Windows 10/11 或 macOS。
+环境要求：Node.js 20+、npm，Windows 10/11 或 macOS。
 
 ```bash
 npm ci
 npm run dev
 ```
 
-开发模式下，`npm run dev` 会同时启动 Electron、渲染页面和本地事件服务（默认 `127.0.0.1:47821`）。仅运行事件探针回放可使用 `npm run probe:replay`。
+开发模式下，`npm run dev` 会同时启动 Electron、渲染页面和本地事件服务（默认 `127.0.0.1:47821`）。可使用 `npm run probe:replay` 回放模拟事件调试状态联动。
 
 ### 安装 / 卸载 Antigravity 原生插件
 
-启动桌宠后，在「设置 → Antigravity 联动」中一键安装、检测或卸载插件；也可在项目根目录执行：
+启动桌宠后，可在「设置 → Antigravity 联动」中一键安装、检测或卸载插件；也可在项目根目录运行：
 
 ```bash
 # 安装（allow 模式会直接放行 PreToolUse 工具调用）
 npm run hooks:install
 
-# 查看安装状态（默认 empty 模式，仅输出 {}）
+# 查看安装状态
 node hooks/install.mjs --status
 
 # 卸载
 npm run hooks:uninstall
 ```
 
-插件只写入 `~/.gemini/config/plugins/antigravity-pet/`，不会修改全局配置。默认 `allow` 模式会绕过工具权限确认；若只需要观察状态，请改用：
+插件仅写入 `~/.gemini/config/plugins/antigravity-pet/`，不修改全局配置。如果仅希望观察状态而不自动放行工具权限确认，请使用 `empty` 模式安装：
 
 ```bash
 node hooks/install.mjs --install --pretool-decision empty
 ```
 
-插件通过 `curl` 向本地事件服务转发生命周期事件，失败静默。桌宠可以独立运行，不会自动启动 Antigravity。
+插件通过 `curl` 向本地事件服务转发会话生命周期事件，连接失败时静默忽略。桌宠完全可以脱离 Antigravity 独立运行。
+
+---
 
 ## 构建与打包
 
 ```bash
-npm run typecheck
-npm test
-npm run build
-npm run pack:win   # Windows x64：NSIS 安装包 + ZIP 便携包
-npm run pack:mac   # macOS arm64 / x64：DMG
-npm run pack:dir   # 当前平台的免安装目录，便于检查产物
+npm run typecheck   # 主进程 + 渲染进程 TypeScript 类型检查
+npm test            # 运行 Vitest 单元测试
+npm run build       # 构建 out/ 产物
+npm run pack:win    # Windows x64：NSIS 安装包 + ZIP 便携包
+npm run pack:mac    # macOS arm64 / x64：DMG
+npm run pack:dir    # 当前平台的免安装目录（release/win-unpacked）
 ```
 
-打包产物位于 `release/`。安装包仅包含 `out/` 和 `character/sprites/`、`character/persona.json`，不会打入 `character/raw/` 与 `character/raw_q/` 原始大图。运行时从 `resources/character/` 加载内置素材，并优先读取 `userData/custom/` 热覆盖文件。macOS 未签名产物首次打开可能需要在「系统设置 → 隐私与安全性」中允许运行。
+打包产物输出至 `release/`，打包钩子 [build/after-pack.cjs](build/after-pack.cjs) 会自动裁剪非必要 Chromium 语言包（仅保留 `zh-CN` / `en-US`）。安装包仅打入 `out/`、`character/animations/`、`character/persona.json` 与 `build/` 图标，不会打入任何参考原图或中间母版。
+
+> 如需自行扩充新动画，可参考 [AGENTS.md](AGENTS.md) 与 `tools/v2_pipeline/` 下的绿幕 HSV 抠像、Alpha 质心对齐归一化与 VP9+Alpha 压制验收管线。
+
+---
+
+## 目录结构
+
+```text
+src/
+  main/             # Electron 主进程：窗口、托盘、状态机、事件服务、Hook 与资源加载
+  preload/          # 安全 IPC 桥接
+  providers/        # 本地台词提供器（支持按动作 clipId 精准匹配）
+  renderer/pet/     # 透明桌宠渲染层：双槽位 VP9 <video> 舞台、像素穿透、动态气泡与粒子
+  renderer/settings/# Vue 3 设置面板
+  shared/           # 共享类型、常量与逻辑画布布局计算
+character/
+  animations/       # 19 条 720p VP9+Alpha .webm 动画与 manifest.json
+  persona.json      # 角色设定与 19 组动作/状态台词库
+  v2_refs/          # v2 绿幕纯 Q 定妆基准图（不入安装包）
+hooks/              # Antigravity 原生插件安装脚本与配置
+tools/
+  probe/            # 本地事件探针与回放工具
+  v2_pipeline/      # 绿幕视频抠像、归一化与 VP9 WebM 压制/Alpha 验收管线
+tests/              # Vitest 单元测试
+```
+
+---
 
 ## 版权与授权
 
@@ -77,7 +163,7 @@ npm run pack:dir   # 当前平台的免安装目录，便于检查产物
 
 1. **角色原案与原始立绘**：[ZipZipPipe（胖次狐）](https://space.bilibili.com/4168597)，[原帖（Bilibili）](https://www.bilibili.com/opus/1233069202138464289)。角色形象与原始设定的版权归 ZipZipPipe 所有。
 2. **横版设定图补全**：[lmy414/ai-chan-sheets](https://github.com/lmy414/ai-chan-sheets) 第 10 条「Gemini 娘」（三视图 / 表情 / 服装 / 道具拆解，侧背面为推定补全），授权条款见该仓库 [版权与授权](https://github.com/lmy414/ai-chan-sheets/blob/main/版权与授权.md)。
-3. **本项目素材**（`character/` 下的 Q 版立绘、精灵图与 `persona.json` 角色文案）：基于上述设定图以生图模型重绘、抠图对齐后的再演绎，由本项目 contributors 制作。
+3. **本项目素材**（`character/animations/` 下的 Q 版透明动画、`character/v2_refs/` 参考底图与 `character/persona.json` 角色文案）：基于上述设定图重绘定妆、生成并经绿幕抠像归一化制作，由本项目 contributors 完成。
 
 ### 素材许可
 
